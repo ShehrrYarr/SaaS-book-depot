@@ -1,0 +1,168 @@
+# BookDepot SaaS — Project Brief
+
+A multi-tenant SaaS for Pakistani book depots and school suppliers. It covers a per-shop POS, inventory, school orders, ledgers and reports. It's built on Laravel 12 and the Herozi template, and pages switch without full reloads (Livewire `wire:navigate`).
+
+- **Agreed:** 2026-11-26, from the original build specification plus a 7-round Q&A.
+- **Status:** Pre-build. Next step is Phase 0 (groundwork).
+- **Precedence:** this file is the source of truth. Where it differs from the original spec, this file wins.
+
+---
+
+## 1. Starting point (inspected 2026-11-26)
+
+| Item | Finding |
+|---|---|
+| Framework | Laravel 12 skeleton (`laravel/framework ^12.0`), PHP 8.2.26 from WAMP (`C:\wamp64`) |
+| Tooling | Composer 2.8.9 · Node 24.5 · npm 11.5 · Yarn 1.22 · git 2.49 |
+| Database | MySQL running on port 3306 (WAMP), `pdo_mysql` enabled; `.env` still points at SQLite |
+| Packages | No Livewire and no auth package; only the default users/cache/jobs migrations |
+| Dependencies | `vendor/` and `node_modules/` not installed yet |
+| Herozi | 188 Blade view files (demo pages and partials). Laravel Mix builds the assets from `resources/assets` into `public/assets` (already built) |
+| Herozi libraries | ApexCharts, Chart.js, ECharts, Choices.js, Air Datepicker, Grid.js, List.js, SweetAlert2, SimpleBar, Tagify, Cleave, Dropzone, Swiper, Quill, FullCalendar, SortableJS and more |
+| Version control | Not a git repository yet |
+| Location | Inside OneDrive. Kept there by choice; pause sync during large installs and builds |
+
+### Problems to fix in Phase 0
+1. `routes/web.php` has a catch-all `Route::get('{page}')` that serves the demo pages. It would capture app routes such as `/login`. The demo pages move behind a local-only route.
+2. Views extend `partials.layouts.master`, but the folder is named `partials/Layouts`. That works on Windows and fails on Linux servers, so the folder gets renamed to lowercase.
+3. Herozi's JavaScript starts on `DOMContentLoaded` and inside IIFEs, and every page loads `app.js` as a module. None of that runs again after a `wire:navigate` page switch, so a central init/teardown layer is needed.
+4. The master layout has small markup errors: a stray `">` after the favicon link, and `<main>`/`<div>` are never closed in the layout itself.
+
+---
+
+## 2. Decisions
+
+### Platform
+| Topic | Decision | What it means for the build |
+|---|---|---|
+| Hosting | Cloud VPS | Cron and queue workers are available; Nginx, PHP-FPM, MySQL; free SSL |
+| Internet | Online-only now, offline later | The cart lives in the browser (Alpine). Checkout goes through one server-side service that takes the whole cart plus an ID created in the browser, so a retried submission can't create a duplicate sale. An offline queue can be added later without a rewrite |
+| Database | MySQL (WAMP locally) | `utf8mb4` everywhere for Urdu text; row locks on stock and balance updates |
+| Country | Pakistan, PKR | `Rs.` formatting, `Asia/Karachi` timezone, NTN/STRN fields, `+92` phone format |
+
+### Tenancy & SaaS
+| Topic | Decision | Notes |
+|---|---|---|
+| Shop URLs | Path-based: `/shop/{slug}/…` | Super Admin portal at `/admin`. A browser is logged into one shop at a time |
+| Locations | One location per shop, ready for branches | Each shop gets a hidden default "Main" location. Stock levels and movements carry `location_id`, so branches can be turned on later |
+| Logins | Each user belongs to exactly one shop | `users.shop_id`. Emails are unique per shop, so the same email can exist in two shops |
+| Subscription | Plan name and expiry date, set manually | A warning banner appears 7 days before expiry. After expiry or suspension, the shop's login page says to contact support. Super Admin can extend or reactivate |
+
+### Access & cash control
+| Topic | Decision | Notes |
+|---|---|---|
+| Roles | Custom roles with a permission matrix per shop | Every new shop starts with editable Shop Admin, Cashier and Inventory Manager roles. Shop Admin is protected: it can't be deleted or have permissions removed |
+| Cashier defaults | Can override prices, give discounts, process returns/refunds and sell on credit | A shop can untick any of these in the matrix |
+| Super Admin support | Can impersonate a shop admin, with an audit log | A banner shows while impersonating. "Leave" returns to the admin portal. Start and end are logged |
+| Cash at the till | Cashier shifts with a cash count | Open a shift with an opening float, sell, then close it by counting the cash. The system shows expected vs counted (over/short). Cash still posts to Cash in Hand |
+
+### Catalog & inventory
+| Topic | Decision | Notes |
+|---|---|---|
+| Units & packs | Unit conversion | Stock is kept in a base unit (piece or sheet). Sellable units such as Box (12), Dozen (12) and Ream (500) each have their own price and barcode |
+| Class sets | Per school, class and academic session | Selling a set adds its items to the cart. The cashier can untick items the student already has. Stock is deducted item by item |
+| Sessions | Sets belong to an academic session (e.g. 2026–27) | Clone a session's sets into next year, then edit them. Old sets stay as history |
+| Barcodes | Scanners at the POS, printable labels, auto-generated SKUs and barcodes | ISBN is stored and searchable but isn't required to be the barcode |
+| Pricing | Price levels: Retail, Wholesale, School | Each customer or school is assigned a level, and the POS applies it automatically. If a level price is blank, Retail is used |
+| Import | Excel/CSV import | Products, variants, units, prices and opening stock, with a downloadable template and a row-by-row error report |
+
+### Sales, money & documents
+| Topic | Decision | Notes |
+|---|---|---|
+| Tax | Optional GST %, no FBR integration | Off by default. Set per product or per invoice. NTN/STRN print if entered |
+| Payment accounts | Cash in Hand (created by default, can't be deleted) plus bank accounts the shop adds | Card payments post to the bank account the card machine pays into. No mobile wallets or cheques for now |
+| Split payments | Yes, at the POS | Any mix of active accounts. The remainder can go on credit if the role allows it |
+| School documents | Quotations, and sales orders that can be delivered in parts | No delivery challans |
+| Returns | Customer returns and exchanges, returns to suppliers, damage/loss write-offs | No stock-take module for now |
+
+### Printing, sharing & language
+| Topic | Decision | Notes |
+|---|---|---|
+| Receipts | 80mm thermal printed from the browser (58mm available as a setting) | Plus an A4 invoice. The print stylesheet hides Herozi's sidebar and topbar. Chrome's kiosk printing mode can skip the print dialog |
+| Header/footer | Per-shop Print & Invoice Settings with live preview | As described in spec §5 |
+| Sharing | WhatsApp share | A `wa.me` link with a message and a signed public link to the invoice. No PDF download, email or SMS for now |
+| Language | English interface; Urdu text supported | Urdu can be used in product names and in the print header and footer. Prints use a bundled Urdu font (Noto Nastaliq Urdu) |
+
+### Reports (on top of spec §6)
+- Profit by item and category (weighted-average cost)
+- Receivable and payable aging (0–30, 31–60, 61–90, 90+ days)
+- Stock valuation (at cost and at retail)
+- The spec's reports stay in scope: sales history, item-wise movement, low stock, payment-method breakdown, and account and party ledgers. The shift-close screen shows each shift's summary. There's no separate cashier-performance report.
+
+### Workflow
+- Build in phases. You test each phase before the next one starts.
+- Local git repository, with a commit at each milestone. Nothing is pushed anywhere.
+
+---
+
+## 3. Defaults assumed unless you say otherwise
+These weren't asked in the Q&A. Each is an ordinary choice that's easy to change now and harder to change later.
+
+1. **Completed sales are never edited.** Users with permission can void a sale (a reason is required), which reverses its stock and payments. Other corrections go through returns.
+2. **Audit log** covers voids, price overrides, discounts, returns, stock adjustments, role changes and impersonation.
+3. **Admin PIN override:** if a role lacks a POS permission, an admin can approve that single action by entering their PIN at the till. The approval is logged.
+4. **Roles can carry a maximum discount %** alongside their permission ticks.
+5. **Negative stock is blocked** by default. A shop setting can allow it.
+6. **Credit limits** per customer or school show a warning when exceeded. A shop setting can block the sale instead.
+7. **Weighted-average costing** is used for profit and stock valuation.
+8. **Purchases** are recorded as direct purchase bills (no purchase orders), along with supplier payments and purchase returns.
+9. **Opening balances** can be entered during onboarding for stock, customers and schools, suppliers, and bank accounts.
+10. **Expenses module:** expense categories, with each expense paid from Cash in Hand or a bank account.
+11. **Account transfers:** depositing cash into a bank, withdrawing from a bank to cash, and bank-to-bank.
+12. **Simple ledgers, not full double-entry accounting.** Every money movement is recorded as an account transaction. Customer, school and supplier balances come from their ledgers.
+13. **Sales orders:** each delivery deducts stock and creates an invoice for what was delivered. Advance payments against an order are allowed.
+14. **Returns** are normally linked to the original invoice. The refund goes to cash or bank, or is credited to the customer's account. An exchange is a return plus a new sale in one transaction.
+15. **The POS needs an open shift**, and a cashier can have only one open shift at a time.
+16. **Document numbers** run per shop, with configurable prefixes (e.g. `INV-`, `QT-`, `SO-`, `PB-`) and a continuous sequence.
+17. **Tax is added on top** (exclusive) by default. Each shop can switch to tax-inclusive prices.
+18. **Barcode labels** print on A4 sticker sheets (configurable grid) or as single thermal labels.
+19. **"Find your shop" page** at `/`: typing a shop code or slug opens that shop's login page, and the device remembers the last shop used. Shops aren't listed publicly.
+20. **Creating a shop** (done by the Super Admin) automatically sets up the Main location, Cash in Hand, the default roles, print settings, a Walk-in Customer, and optionally a starter book-depot category tree.
+21. **Tables** are Livewire tables with server-side search, filters, sorting and pagination, styled with Herozi's table classes. They replace Grid.js, which conflicts with Livewire's page updates. Charts use Herozi's ApexCharts.
+22. **The POS screen** is full width with the sidebar collapsed. It has keyboard shortcuts for search, quantity, hold and pay, and large touch targets.
+23. **Theme:** Herozi's vertical layout. The theme customizer panel is hidden from shop users, and the light/dark toggle stays.
+24. **Herozi demo pages** stay reachable on a local-only route during the build and are removed before production.
+
+---
+
+## 4. Technical approach
+- **Livewire** (latest stable release that supports Laravel 12, confirmed at install) with Alpine.js, which ships with Livewire. Herozi's assets keep using Laravel Mix, so Vite isn't needed.
+- **No-reload navigation:**
+  - Every internal link uses `wire:navigate`.
+  - The sidebar and topbar stay mounted across pages with `@persist`.
+  - One `herozi-spa.js` file starts the plugins on `livewire:navigated` and destroys charts, Choices dropdowns, date pickers and tooltips on `livewire:navigating`.
+  - Third-party widgets sit inside Alpine components with `init()`/`destroy()` and `wire:ignore`.
+- **Tenancy:**
+  - A `shops` table holds every shop. A `BelongsToShop` trait adds a global `ShopScope` to tenant models and fills in `shop_id` on create.
+  - Middleware resolves `{shop:slug}`, checks that the logged-in user belongs to that shop and that the shop is active. It's registered as Livewire persistent middleware, so component updates are checked again.
+  - Unique indexes include `shop_id`, and policies check ownership as a second line of defence.
+  - Automated tests prove that Shop A can't see Shop B's data or log in through Shop B's page.
+- **Auth:** Super Admins have their own `admins` table and `admin` guard (`/admin/login`). Shop staff use the `web` guard through `/shop/{slug}/login`, and their credentials are looked up only within that shop.
+- **Data integrity:**
+  - Every sale, purchase, payment and stock change runs in a database transaction with row locks.
+  - `stock_movements` and `account_transactions` are append-only ledgers. Cached balances can be rebuilt from them.
+  - Checkout can be safely retried without creating a duplicate sale.
+  - Money is stored as exact decimals, never floats.
+- **Candidate packages** (versions checked at install): `livewire/livewire`, `spatie/laravel-permission` (teams = shops), `spatie/laravel-activitylog`, `lab404/laravel-impersonate` (or a small custom version), `picqer/php-barcode-generator`, and `openspout/openspout` or `maatwebsite/excel` for import.
+
+---
+
+## 5. Phase plan
+Each phase ends with something you can click through and test, plus a git commit.
+
+| Phase | Scope | What you can test |
+|---|---|---|
+| 0 · Groundwork | git init; Composer and npm install; MySQL database and `.env`; the Phase 0 fixes listed above; Livewire; app shell with the sidebar and topbar kept across pages, and the JS init/teardown layer | Moving between pages without reloads, with charts and dropdowns still working after each switch |
+| 1 · SaaS foundation | Tenancy core; Super Admin portal (metrics, create/edit shops, suspend/reactivate, reset admin password, plan and expiry, impersonation with audit); per-shop branded login and "Find your shop"; roles and permission matrix; staff users; shop settings; seeders; isolation tests | Create a shop, log in to it, and confirm Shop B's credentials fail on Shop A's login page |
+| 2 · Catalog & inventory | Categories and subcategories; products, variants and attributes (edition, publisher, class, subject, ISBN, size, colour, ruling, GSM); units and packs; price levels; SKU/barcode generation and labels; stock ledger; adjustments and write-offs; low-stock thresholds; Excel/CSV import; academic sessions and class sets | Add a uniform in several sizes, a register sold by the piece and by the dozen, and a Class 5 set |
+| 3 · Parties, accounts & purchasing | Customers and schools (price level, credit limit, opening balance); suppliers; Cash in Hand and bank accounts (with card-machine mapping); transfers; expenses; purchase bills, supplier payments and purchase returns; customer and school payments; ledgers | Buy stock on credit, pay the supplier from a bank account, and check the balances |
+| 4 · POS & documents | POS: search and scan, variant and unit picker, class-set loader, cart, discounts, price overrides, tax, hold/resume, customer picker, split and credit payments. Also: shifts; 80mm receipt and A4 invoice; Print & Invoice Settings with live preview; WhatsApp share; returns, exchanges and voids; quotations; sales orders delivered in parts | Ring up a sale paid partly in cash and partly by card, print both layouts, and close the shift |
+| 5 · Dashboards & reports | Shop dashboard KPIs and charts; Super Admin charts; every report listed in §2 | Dashboard figures match the ledgers |
+| 6 · Hardening & handover | Audit review; indexes and performance; VPS deployment guide (Nginx, PHP-FPM, MySQL, Supervisor queue worker, scheduler cron, SSL, backups); setup instructions and test credentials | A fresh install from the README works |
+
+---
+
+## 6. Still open
+- **Platform name and main domain**, used for page titles, login pages and a "Powered by …" line on receipts. The working name until then is "BookDepot".
+- **Platform logo.** A text logo is used until then.
+- **Seed data** uses fictional shops, schools and publishers unless you want specific names.
