@@ -2,8 +2,12 @@
 
 namespace App\Services\Shops;
 
+use App\Enums\AccountType;
 use App\Models\AcademicSession;
+use App\Models\Account;
 use App\Models\Category;
+use App\Models\Customer;
+use App\Models\ExpenseCategory;
 use App\Models\Grade;
 use App\Models\Location;
 use App\Models\Role;
@@ -17,7 +21,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Gives a shop everything it needs to start working. Idempotent: it only
  * adds what's missing, so it runs again safely for existing shops whenever a
- * later phase adds a step (Cash in Hand account, print settings, …).
+ * later phase adds a step (print settings in Phase 4, …).
  *
  * Starter lists (units, classes, categories) are added only when the shop
  * has none at all, so anything a shop deliberately removed stays removed.
@@ -35,6 +39,9 @@ final class ShopProvisioner
                 $this->ensureUnits();
                 $this->ensureGrades();
                 $this->ensureAcademicSession();
+                $this->ensureCashInHand();
+                $this->ensureWalkInCustomer();
+                $this->ensureExpenseCategories();
 
                 if ($withStarterCategories) {
                     $this->ensureStarterCategories();
@@ -113,6 +120,33 @@ final class ShopProvisioner
         }
 
         AcademicSession::create(AcademicSession::suggestFor(today()) + ['is_current' => true]);
+    }
+
+    /** Every shop has exactly one Cash in Hand account; it can't be deleted. */
+    private function ensureCashInHand(): void
+    {
+        if (! Account::query()->where('type', AccountType::Cash)->where('is_system', true)->exists()) {
+            Account::create(['type' => AccountType::Cash, 'name' => Account::CASH_IN_HAND, 'is_system' => true]);
+        }
+    }
+
+    /** The default customer for cash sales; hidden from customer lists. */
+    private function ensureWalkInCustomer(): void
+    {
+        if (! Customer::query()->where('is_walk_in', true)->exists()) {
+            Customer::create(['name' => Customer::WALK_IN, 'is_walk_in' => true]);
+        }
+    }
+
+    private function ensureExpenseCategories(): void
+    {
+        if (ExpenseCategory::query()->exists()) {
+            return;
+        }
+
+        foreach (StarterCatalog::expenseCategories() as $order => $name) {
+            ExpenseCategory::create(['name' => $name, 'sort_order' => $order]);
+        }
     }
 
     private function ensureStarterCategories(): void

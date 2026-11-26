@@ -46,6 +46,18 @@
                         </div>
                     </div>
                 </div>
+
+                <div class="card">
+                    <div class="card-header"><h5 class="card-title mb-0">Customers &amp; credit</h5></div>
+                    <div class="card-body">
+                        <label class="form-label d-block">Credit limits</label>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" role="switch" id="f-blockOverCreditLimit" wire:model="blockOverCreditLimit">
+                            <label class="form-check-label" for="f-blockOverCreditLimit">Refuse credit sales that take a customer over their limit</label>
+                        </div>
+                        <div class="form-text">Off: the till warns but lets the sale through. Each customer’s or school’s limit is set on their account.</div>
+                    </div>
+                </div>
             </div>
 
             <div class="col-xl-4">

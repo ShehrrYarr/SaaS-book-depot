@@ -47,6 +47,9 @@ class Settings extends Component
 
     public string $lowStockThreshold = '';
 
+    // Customers
+    public bool $blockOverCreditLimit = false;
+
     public function mount(): void
     {
         $shop = CurrentShop::getOrFail();
@@ -56,6 +59,7 @@ class Settings extends Component
 
         $this->allowNegativeStock = $shop->allowsNegativeStock();
         $this->lowStockThreshold = (string) $shop->lowStockThreshold();
+        $this->blockOverCreditLimit = $shop->blocksOverCreditLimit();
     }
 
     public function save(): void
@@ -66,6 +70,7 @@ class Settings extends Component
             Arr::except(ShopRules::details($shop), 'slug') + ShopRules::logo() + [
                 'allowNegativeStock' => ['boolean'],
                 'lowStockThreshold' => ['required', 'integer', 'min:0', 'max:100000'],
+                'blockOverCreditLimit' => ['boolean'],
             ],
             ShopRules::messages(),
             ShopRules::attributes() + ['lowStockThreshold' => 'default low-stock alert'],
@@ -77,6 +82,7 @@ class Settings extends Component
         $shop->putSettings([
             'inventory.allow_negative_stock' => $this->allowNegativeStock,
             'inventory.low_stock_threshold' => (int) $this->lowStockThreshold,
+            'sales.credit_limit_action' => $this->blockOverCreditLimit ? 'block' : 'warn',
         ]);
         $changed = array_keys($shop->getDirty());
         $shop->save();

@@ -7,7 +7,7 @@ use App\Models\ProductUnit;
 use App\Models\StockAdjustment;
 use App\Support\Audit;
 use App\Support\Decimal;
-use App\Support\Sequence;
+use App\Support\DocumentNumbers;
 use App\Support\Tenancy\CurrentShop;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -42,7 +42,7 @@ final class RecordAdjustment
 
             $adjustment = StockAdjustment::create([
                 'location_id' => $shop->defaultLocation()->id,
-                'number' => Sequence::nextNumber('stock_adjustment', 'ADJ-'),
+                'number' => DocumentNumbers::next('stock_adjustment'),
                 'direction' => $direction,
                 'reason' => $reason,
                 'note' => filled($note) ? trim($note) : null,

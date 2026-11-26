@@ -96,6 +96,19 @@ final class StockService
                         ), 4)
                         : Decimal::round($unitCost, 4);
                     $variant->save();
+                } elseif ($change->atCost && $change->unitCost !== null) {
+                    // Leaves at a known cost (a return to the supplier at what it
+                    // was bought for): what remains carries the rest of the value.
+                    $unitCost = Decimal::of($change->unitCost);
+                    $remaining = Decimal::add($total, $quantity);
+                    if (Decimal::isPositive($remaining)) {
+                        $average = Decimal::div(
+                            Decimal::sub(Decimal::mul($total, $variant->avg_cost), Decimal::mul(Decimal::abs($quantity), $unitCost)),
+                            $remaining,
+                        );
+                        $variant->avg_cost = Decimal::isNegative($average) ? '0' : Decimal::round($average, 4);
+                        $variant->save();
+                    }
                 } else {
                     // Stock going out is valued at the current average cost.
                     $unitCost = Decimal::of($variant->avg_cost);

@@ -92,6 +92,12 @@ class Shop extends Model
         return (bool) $this->setting('inventory.allow_negative_stock', false);
     }
 
+    /** A credit sale that takes a customer over their limit is refused (true) or only warned about (false, the default). */
+    public function blocksOverCreditLimit(): bool
+    {
+        return $this->setting('sales.credit_limit_action', 'warn') === 'block';
+    }
+
     public function lowStockThreshold(): int
     {
         return (int) $this->setting('inventory.low_stock_threshold', self::DEFAULT_LOW_STOCK_THRESHOLD);

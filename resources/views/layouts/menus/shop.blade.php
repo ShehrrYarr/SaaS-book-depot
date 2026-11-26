@@ -73,13 +73,86 @@
         @endcanany
     @endcan
 
-    @can('customers.view')
+    @canany(['customers.view', 'payments.receive'])
         <li class="menu-title" role="presentation">Customers</li>
 
+        @can('customers.view')
+            <li class="slide">
+                <a href="{{ route('shop.customers.index') }}" class="side-menu__item" role="menuitem" wire:navigate>
+                    <span class="side_menu_icon"><i class="ri-user-3-line"></i></span>
+                    <span class="side-menu__label">Customers</span>
+                </a>
+            </li>
+
+            <li class="slide">
+                <a href="{{ route('shop.schools.index') }}" class="side-menu__item" role="menuitem" wire:navigate>
+                    <span class="side_menu_icon"><i class="ri-community-line"></i></span>
+                    <span class="side-menu__label">Schools</span>
+                </a>
+            </li>
+        @endcan
+
         <li class="slide">
-            <a href="{{ route('shop.schools.index') }}" class="side-menu__item" role="menuitem" wire:navigate>
-                <span class="side_menu_icon"><i class="ri-community-line"></i></span>
-                <span class="side-menu__label">Schools</span>
+            <a href="{{ route('shop.payments.index', ['kind' => 'customer']) }}" class="side-menu__item" role="menuitem" wire:navigate>
+                <span class="side_menu_icon"><i class="ri-hand-coin-line"></i></span>
+                <span class="side-menu__label">Payments received</span>
+            </a>
+        </li>
+    @endcanany
+
+    @can('suppliers.manage')
+        <li class="menu-title" role="presentation">Purchasing</li>
+
+        <li class="slide">
+            <a href="{{ route('shop.purchases.index') }}" class="side-menu__item" role="menuitem" wire:navigate>
+                <span class="side_menu_icon"><i class="ri-file-list-3-line"></i></span>
+                <span class="side-menu__label">Purchase bills</span>
+            </a>
+        </li>
+
+        <li class="slide">
+            <a href="{{ route('shop.suppliers.index') }}" class="side-menu__item" role="menuitem" wire:navigate>
+                <span class="side_menu_icon"><i class="ri-truck-line"></i></span>
+                <span class="side-menu__label">Suppliers</span>
+            </a>
+        </li>
+
+        <li class="slide">
+            <a href="{{ route('shop.payments.index', ['kind' => 'supplier']) }}" class="side-menu__item" role="menuitem" wire:navigate>
+                <span class="side_menu_icon"><i class="ri-send-plane-line"></i></span>
+                <span class="side-menu__label">Supplier payments</span>
+            </a>
+        </li>
+
+        <li class="slide">
+            <a href="{{ route('shop.purchase-returns.index') }}" class="side-menu__item" role="menuitem" wire:navigate>
+                <span class="side_menu_icon"><i class="ri-arrow-go-back-line"></i></span>
+                <span class="side-menu__label">Returns to suppliers</span>
+            </a>
+        </li>
+    @endcan
+
+    @can('accounts.view')
+        <li class="menu-title" role="presentation">Money</li>
+
+        <li class="slide">
+            <a href="{{ route('shop.accounts.index') }}" class="side-menu__item" role="menuitem" wire:navigate>
+                <span class="side_menu_icon"><i class="ri-bank-line"></i></span>
+                <span class="side-menu__label">Cash &amp; bank</span>
+            </a>
+        </li>
+
+        <li class="slide">
+            <a href="{{ route('shop.transfers.index') }}" class="side-menu__item" role="menuitem" wire:navigate>
+                <span class="side_menu_icon"><i class="ri-arrow-left-right-line"></i></span>
+                <span class="side-menu__label">Transfers</span>
+            </a>
+        </li>
+
+        <li class="slide">
+            <a href="{{ route('shop.expenses.index') }}" class="side-menu__item" role="menuitem" wire:navigate>
+                <span class="side_menu_icon"><i class="ri-receipt-line"></i></span>
+                <span class="side-menu__label">Expenses</span>
             </a>
         </li>
     @endcan

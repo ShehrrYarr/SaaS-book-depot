@@ -8,9 +8,12 @@ use App\Models\ProductVariant;
 final class StockChange
 {
     /**
-     * @param  string|null  $unitCost  cost per base unit of incoming stock (defaults to the variant's cost price)
+     * @param  string|null  $unitCost  cost per base unit: for incoming stock (defaults to the variant's cost price),
+     *                                 or for outgoing stock when $atCost is set
      * @param  string|null  $unitLabel  the pack it was entered in, e.g. "Dozen", for the history
      * @param  string|null  $unitQuantity  the quantity as entered in that pack
+     * @param  bool  $atCost  outgoing stock leaves at $unitCost instead of the average cost, and the
+     *                        average of what remains is adjusted (returns to a supplier, voided purchases)
      */
     public function __construct(
         public readonly ProductVariant|int $variant,
@@ -19,6 +22,7 @@ final class StockChange
         public readonly ?string $unitLabel = null,
         public readonly ?string $unitQuantity = null,
         public readonly ?string $note = null,
+        public readonly bool $atCost = false,
     ) {}
 
     public function variantId(): int

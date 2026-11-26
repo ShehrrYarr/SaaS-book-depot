@@ -4,8 +4,16 @@ namespace App\Providers;
 
 use App\Http\Middleware\EnsureShopMember;
 use App\Http\Middleware\SetCurrentShop;
+use App\Models\Account;
+use App\Models\Customer;
+use App\Models\Expense;
+use App\Models\Payment;
 use App\Models\Product;
+use App\Models\PurchaseBill;
+use App\Models\PurchaseReturn;
 use App\Models\StockAdjustment;
+use App\Models\Supplier;
+use App\Models\Transfer;
 use App\Support\Tenancy\CurrentShop;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\ServiceProvider;
@@ -32,12 +40,20 @@ class AppServiceProvider extends ServiceProvider
 
         Password::defaults(fn () => Password::min(8));
 
-        // Short, stable names for what a stock movement refers to (purchase
-        // bills and sales join in Phases 3 and 4). Not enforced, so other
-        // morph columns (roles) keep their class names.
+        // Short, stable names for what ledger rows refer to (sales join in
+        // Phase 4). Not enforced, so other morph columns (roles) keep their
+        // class names.
         Relation::morphMap([
             'product' => Product::class,
             'stock_adjustment' => StockAdjustment::class,
+            'account' => Account::class,
+            'customer' => Customer::class,
+            'supplier' => Supplier::class,
+            'payment' => Payment::class,
+            'transfer' => Transfer::class,
+            'expense' => Expense::class,
+            'purchase_bill' => PurchaseBill::class,
+            'purchase_return' => PurchaseReturn::class,
         ]);
     }
 }

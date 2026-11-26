@@ -131,13 +131,7 @@
                                             @if ($product->hasOptions()) <td>{{ $movement->variant->label() }}</td> @endif
                                             <td>
                                                 <span class="badge {{ $movement->type->badgeClass() }}">{{ $movement->type->label() }}</span>
-                                                @if ($movement->reference instanceof \App\Models\StockAdjustment)
-                                                    @can('stock.adjust')
-                                                        <a href="{{ route('shop.adjustments.show', $movement->reference) }}" wire:navigate class="ms-1">{{ $movement->reference->number }}</a>
-                                                    @else
-                                                        <span class="ms-1">{{ $movement->reference->number }}</span>
-                                                    @endcan
-                                                @endif
+                                                @include('livewire.shop.partials.document-link', ['document' => $movement->reference])
                                                 @if ($movement->note) <div class="text-muted fs-12">{{ $movement->note }}</div> @endif
                                             </td>
                                             <td @class(['text-end text-nowrap fw-semibold', 'text-success' => $movement->isIncoming(), 'text-danger' => ! $movement->isIncoming()])>

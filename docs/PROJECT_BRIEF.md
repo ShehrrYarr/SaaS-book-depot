@@ -3,7 +3,7 @@
 A multi-tenant SaaS for Pakistani book depots and school suppliers. It covers a per-shop POS, inventory, school orders, ledgers and reports. It's built on Laravel 12 and the Herozi template, and pages switch without full reloads (Livewire `wire:navigate`).
 
 - **Agreed:** 2026-11-26, from the original build specification plus a 7-round Q&A.
-- **Status:** Phase 2 (catalog & inventory) finished 2026-11-26. Next step is Phase 3 (parties, accounts & purchasing).
+- **Status:** Phase 3 (parties, accounts & purchasing) finished 2026-11-27. Next step is Phase 4 (POS & documents).
 - **Precedence:** this file is the source of truth. Where it differs from the original spec, this file wins.
 
 ---
@@ -135,6 +135,21 @@ Chosen while building Phase 2:
 32. **Import:** up to 2,000 rows per file. Rows whose SKU already exists update that item's prices, cost and alert level only. Missing categories are created; units and classes must already exist. An item with any bad row is skipped as a whole and reported.
 33. **Deleting vs archiving:** items and variants with stock history or in a class set can only be archived (a pack can always be removed; the history keeps its name). Stock adjustments can't be edited; a correction is another adjustment.
 
+Chosen while building Phase 3:
+
+34. **Balances:** a customer's or school's balance is what they owe the shop; a supplier's is what the shop owes them. Negative means paid in advance. Payments go against the balance, not against particular bills; Phase 5's aging report works out what's overdue from the ledger (oldest first).
+35. **Opening balances** for customers, schools, suppliers and accounts are entered on their forms. Changing one later adds a correction row rather than rewriting history.
+36. **Payments:** money in is numbered `RCT-`, money out `PAY-`. The usual direction (a customer paying, the shop paying a supplier) can carry a settlement discount; the other way is a refund. Refunding a customer's advance needs *Accounts* permission as well as *Receive payments*.
+37. **Card machines:** a bank account can name the card machine that pays into it. "Card" is then offered for money coming in (never for paying suppliers), and the money lands in that account.
+38. **Void instead of edit:** payments, transfers, expenses, purchase bills and returns can't be edited. Voiding one (a reason is required) posts reversing rows dated today and keeps the document, marked void. Voiding a customer payment needs *Accounts* permission; supplier documents need *Suppliers*. A bill can't be voided while it has returns, or once its stock has been sold (return what's left instead). Voiding a bill or return also voids the payments made with it unless unticked.
+39. **Purchase bills:** each line is bought in a unit (piece, dozen, carton…) at a cost with an optional trade discount %. The bill discount and freight/other charges are spread over the lines by value into each line's landed cost, which feeds the average cost. Saving a bill updates the items' cost prices to the landed cost unless unticked. Only stock-tracked items go on bills; other spending is an expense.
+40. **Returns to suppliers** are either against one bill (each line limited to what's left of it) or free-standing, for season-end returns of books from many bills (costed at the last price paid to that supplier). Stock leaves at the return cost and the average cost of what remains is adjusted. A refund received at once is recorded as a payment from the supplier; otherwise the return comes off what the shop owes.
+41. **Accounts may go below zero** (for example while purchases are entered before cash sales). The accounts page flags it instead of blocking.
+42. **Credit limits:** a shop setting chooses whether going over a limit only warns (default) or blocks the sale. The till enforces it in Phase 4.
+43. **The Walk-in Customer** exists in every shop for cash sales but is hidden from customer lists and can't be edited.
+44. **Dates** on money documents are dd/mm/yyyy, may be backdated but never in the future. Ledgers sort by date, then by entry order, and show running balances worked out from the whole ledger.
+45. **Customers and schools share one list**; the Schools menu item opens it filtered. New schools start on School prices.
+
 ---
 
 ## 4. Technical approach
@@ -176,6 +191,16 @@ Chosen while building Phase 2:
   - Prices: `ProductUnit::priceFor(PriceLevel)` falls back to Retail when a level price is blank. Use it everywhere a price is shown or charged.
   - Livewire pages that pick items use the `WithItemPicker` trait and `<x-item-picker>`: words match name, SKU, options or ISBN; Enter on an exact barcode or SKU picks at once (scanners).
   - Users without `products.view-cost` never receive cost figures: components leave cost fields empty and saving keeps the stored cost.
+- **Phase 3 rules every later module follows:**
+  - Money moves only through `App\Services\Money\AccountLedger::post()`, and customer/supplier balances change only through `PartyLedger::post()`. Each locks its row, adjusts the cached balance and appends to an append-only ledger (`account_transactions`, `party_ledger_entries`), so balances can always be rebuilt (`balanceFromLedger()`).
+  - Lock order across the app: stock (`StockService`) → parties → accounts. Sales in Phase 4 follow it: stock out, then the credit part onto the customer's account, then the money into accounts.
+  - The till's payment choices come from `Account::paymentOptions()` (cash, bank transfer, card per machine).
+  - Saved documents are never edited. They use the `Voidable` trait and are cancelled through `App\Services\Money\VoidDocument`, which reverses whatever stock, party and account rows reference them; add new document types (sales, returns) there. Pages use the `ConfirmsVoid` trait and the `void-modal` partial.
+  - Document numbers come from `App\Support\DocumentNumbers::next('kind')`, which holds every default prefix; a shop setting `numbering.<kind>` overrides one (Phase 4's settings page).
+  - A payment made with or against a document links to it through `payments.document` (a bill or return now; a sale or order in Phase 4).
+  - Outgoing stock with a known cost (returns to suppliers, voided purchases) uses `StockChange(atCost: true)`, which removes it at that cost and adjusts the average of what remains.
+  - Forms use `<x-form.date>` and `App\Support\DateInput` (dd/mm/yyyy, no future dates); ledger pages use the `WithLedger` trait; history rows link documents with `DocumentLinks` (permission-aware).
+  - Forms where barcodes are scanned stop Enter from submitting the form (scanners send Enter after each code).
 - **Packages:** `livewire/livewire` 4.4 and `spatie/laravel-permission` 6.25 (teams = shops); `picqer/php-barcode-generator` 3.3 (label barcodes as SVG) and `openspout/openspout` 4.28 (Excel/CSV import and the template; lighter than `maatwebsite/excel`). The audit trail (`audit_logs` table) and impersonation are small in-house pieces instead of `spatie/laravel-activitylog` and `lab404/laravel-impersonate`, since the needs are narrow.
 
 ---

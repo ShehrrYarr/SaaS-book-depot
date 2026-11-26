@@ -2,7 +2,8 @@
     <x-page-header :title="$classSet ? 'Edit class set' : 'New class set'"
                    :breadcrumbs="[$currentShop->name => route('shop.dashboard'), 'Class sets' => route('shop.class-sets.index'), ($classSet ? 'Edit' : 'New') => null]" />
 
-    <form wire:submit="save" novalidate>
+    {{-- Enter in a field never saves the whole form: scanners send Enter after every barcode. --}}
+    <form wire:submit="save" novalidate x-data x-on:keydown.enter="$event.target.matches('input') && $event.preventDefault()">
         <div class="row g-4">
             <div class="col-xxl-8">
                 <div class="card">

@@ -49,4 +49,13 @@ final class StarterCatalog
             ['Geometry, Art & Lab', 'GEO', ['Geometry boxes', 'Colours & paints', 'Art supplies', 'Lab essentials', 'Calculators']],
         ];
     }
+
+    /** @return list<string> */
+    public static function expenseCategories(): array
+    {
+        return [
+            'Rent', 'Electricity & utilities', 'Salaries & wages', 'Transport & delivery', 'Shop supplies',
+            'Tea & refreshments', 'Repairs & maintenance', 'Bank charges', 'Other',
+        ];
+    }
 }

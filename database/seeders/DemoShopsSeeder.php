@@ -76,6 +76,7 @@ class DemoShopsSeeder extends Seeder
 
             if ($demo['catalog'] ?? false) {
                 app(DemoCatalogSeeder::class)->seed($shop);
+                app(DemoAccountsSeeder::class)->seed($shop);
             }
         }
     }

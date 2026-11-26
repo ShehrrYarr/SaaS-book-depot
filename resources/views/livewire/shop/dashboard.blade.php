@@ -21,6 +21,31 @@
         </div>
     </div>
 
+    @if ($money)
+        <div class="row g-4">
+            @isset($money['cash'])
+                <div class="col-sm-6 col-xl-3">
+                    <x-stat-card label="Cash in hand" :value="money($money['cash'])" icon="ri-money-dollar-box-line" color="success" hint="Cash & bank" :href="route('shop.accounts.index')" />
+                </div>
+                <div class="col-sm-6 col-xl-3">
+                    <x-stat-card label="In the bank" :value="money($money['bank'])" icon="ri-bank-line" color="primary" hint="Cash & bank" :href="route('shop.accounts.index')" />
+                </div>
+            @endisset
+            @isset($money['receivable'])
+                <div class="col-sm-6 col-xl-3">
+                    <x-stat-card label="Customers owe you" :value="money($money['receivable'])" icon="ri-hand-coin-line" color="warning"
+                                 hint="See who owes" :href="route('shop.customers.index', ['owing' => 1, 'sort' => 'balance', 'direction' => 'desc'])" />
+                </div>
+            @endisset
+            @isset($money['payable'])
+                <div class="col-sm-6 col-xl-3">
+                    <x-stat-card label="You owe suppliers" :value="money($money['payable'])" icon="ri-truck-line" color="danger"
+                                 hint="See suppliers" :href="route('shop.suppliers.index', ['owed' => 1, 'sort' => 'balance', 'direction' => 'desc'])" />
+                </div>
+            @endisset
+        </div>
+    @endif
+
     @if ($stock)
         <div class="row g-4">
             <div class="col-md-4">
@@ -61,8 +86,8 @@
             <span class="avatar avatar-lg rounded-circle bg-light text-muted d-inline-flex align-items-center justify-content-center mb-3">
                 <i class="ri-line-chart-line fs-3"></i>
             </span>
-            <h5 class="fw-semibold">Sales and cash figures will appear here</h5>
-            <p class="text-muted mb-0">Once the point of sale is set up, this page shows today’s sales, cash in hand and bank balances.</p>
+            <h5 class="fw-semibold">Sales figures will appear here</h5>
+            <p class="text-muted mb-0">Once the point of sale is set up, this page shows today’s sales and how they were paid.</p>
         </div>
     </div>
 </div>

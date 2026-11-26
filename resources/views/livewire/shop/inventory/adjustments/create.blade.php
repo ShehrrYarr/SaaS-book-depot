@@ -2,7 +2,8 @@
     <x-page-header :title="$selectedReason?->isWriteOff() ? 'Write off stock' : 'New stock adjustment'"
                    :breadcrumbs="[$currentShop->name => route('shop.dashboard'), 'Adjustments' => route('shop.adjustments.index'), 'New' => null]" />
 
-    <form wire:submit="save" novalidate>
+    {{-- Enter in a field never saves the whole form: scanners send Enter after every barcode. --}}
+    <form wire:submit="save" novalidate x-data x-on:keydown.enter="$event.target.matches('input') && $event.preventDefault()">
         <div class="row g-4">
             <div class="col-xxl-8">
                 <div class="card">

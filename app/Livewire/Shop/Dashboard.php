@@ -2,8 +2,13 @@
 
 namespace App\Livewire\Shop;
 
+use App\Models\Account;
+use App\Models\Customer;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\Supplier;
+use App\Models\User;
+use App\Support\Decimal;
 use App\Support\Tenancy\CurrentShop;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
@@ -12,7 +17,7 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-/** The shop's home screen. Sales and cash figures arrive with the POS (Phase 5 dashboard). */
+/** The shop's home screen. Sales figures and charts arrive with the POS and the Phase 5 dashboard. */
 #[Layout('layouts::app', ['area' => 'shop'])]
 #[Title('Dashboard')]
 class Dashboard extends Component
@@ -29,7 +34,28 @@ class Dashboard extends Component
             'roleCount' => $shop->roles()->count(),
             'role' => $user->primaryRole(),
             'stock' => $user->can('products.view') ? $this->stockFigures($shop->lowStockThreshold()) : null,
+            'money' => $this->moneyFigures($user),
         ]);
+    }
+
+    /** @return array{cash?: string, bank?: string, receivable?: string, payable?: string} only what the user may see */
+    private function moneyFigures(User $user): array
+    {
+        $figures = [];
+
+        if ($user->can('accounts.view')) {
+            $accounts = Account::query()->active()->get(['id', 'type', 'balance']);
+            $figures['cash'] = Decimal::sum($accounts->filter->isCash()->pluck('balance'));
+            $figures['bank'] = Decimal::sum($accounts->reject->isCash()->pluck('balance'));
+        }
+        if ($user->can('customers.view')) {
+            $figures['receivable'] = (string) Customer::query()->listed()->where('balance', '>', 0)->sum('balance');
+        }
+        if ($user->can('suppliers.manage')) {
+            $figures['payable'] = (string) Supplier::query()->where('balance', '>', 0)->sum('balance');
+        }
+
+        return $figures;
     }
 
     /** @return array{products: int, low: int, out: int} catalog size and stock alerts */
