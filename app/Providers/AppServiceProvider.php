@@ -4,7 +4,10 @@ namespace App\Providers;
 
 use App\Http\Middleware\EnsureShopMember;
 use App\Http\Middleware\SetCurrentShop;
+use App\Models\Product;
+use App\Models\StockAdjustment;
 use App\Support\Tenancy\CurrentShop;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Livewire\Livewire;
@@ -28,5 +31,13 @@ class AppServiceProvider extends ServiceProvider
         ]);
 
         Password::defaults(fn () => Password::min(8));
+
+        // Short, stable names for what a stock movement refers to (purchase
+        // bills and sales join in Phases 3 and 4). Not enforced, so other
+        // morph columns (roles) keep their class names.
+        Relation::morphMap([
+            'product' => Product::class,
+            'stock_adjustment' => StockAdjustment::class,
+        ]);
     }
 }

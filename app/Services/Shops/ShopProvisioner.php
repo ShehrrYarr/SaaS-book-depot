@@ -2,9 +2,13 @@
 
 namespace App\Services\Shops;
 
+use App\Models\AcademicSession;
+use App\Models\Category;
+use App\Models\Grade;
 use App\Models\Location;
 use App\Models\Role;
 use App\Models\Shop;
+use App\Models\Unit;
 use App\Support\Permissions\DefaultRoles;
 use App\Support\Permissions\PermissionRegistry;
 use App\Support\Tenancy\CurrentShop;
@@ -14,17 +18,27 @@ use Illuminate\Support\Facades\DB;
  * Gives a shop everything it needs to start working. Idempotent: it only
  * adds what's missing, so it runs again safely for existing shops whenever a
  * later phase adds a step (Cash in Hand account, print settings, …).
+ *
+ * Starter lists (units, classes, categories) are added only when the shop
+ * has none at all, so anything a shop deliberately removed stays removed.
  */
 final class ShopProvisioner
 {
-    public function provision(Shop $shop): void
+    public function provision(Shop $shop, bool $withStarterCategories = false): void
     {
         PermissionRegistry::sync();
 
-        CurrentShop::runAs($shop, function () use ($shop) {
-            DB::transaction(function () use ($shop) {
+        CurrentShop::runAs($shop, function () use ($shop, $withStarterCategories) {
+            DB::transaction(function () use ($shop, $withStarterCategories) {
                 $this->ensureDefaultLocation();
                 $this->ensureDefaultRoles($shop);
+                $this->ensureUnits();
+                $this->ensureGrades();
+                $this->ensureAcademicSession();
+
+                if ($withStarterCategories) {
+                    $this->ensureStarterCategories();
+                }
             });
         });
     }
@@ -66,6 +80,52 @@ final class ShopProvisioner
 
             if ($role->is_system) {
                 $role->syncPermissions($definition['permissions']);
+            }
+        }
+    }
+
+    private function ensureUnits(): void
+    {
+        if (Unit::query()->exists()) {
+            return;
+        }
+
+        foreach (StarterCatalog::units() as $order => [$name, $short, $factor]) {
+            Unit::create(['name' => $name, 'short_name' => $short, 'default_factor' => $factor, 'sort_order' => $order]);
+        }
+    }
+
+    private function ensureGrades(): void
+    {
+        if (Grade::query()->exists()) {
+            return;
+        }
+
+        foreach (StarterCatalog::grades() as $order => $name) {
+            Grade::create(['name' => $name, 'sort_order' => $order]);
+        }
+    }
+
+    private function ensureAcademicSession(): void
+    {
+        if (AcademicSession::query()->exists()) {
+            return;
+        }
+
+        AcademicSession::create(AcademicSession::suggestFor(today()) + ['is_current' => true]);
+    }
+
+    private function ensureStarterCategories(): void
+    {
+        if (Category::query()->exists()) {
+            return;
+        }
+
+        foreach (StarterCatalog::categories() as $order => [$name, $code, $children]) {
+            $parent = Category::create(['name' => $name, 'code' => $code, 'sort_order' => $order]);
+
+            foreach ($children as $childOrder => $child) {
+                Category::create(['name' => $child, 'parent_id' => $parent->id, 'sort_order' => $childOrder]);
             }
         }
     }

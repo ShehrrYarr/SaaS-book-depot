@@ -13,6 +13,7 @@ use Illuminate\Validation\Rules\Password;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
 #[Layout('layouts::app', ['area' => 'admin'])]
@@ -54,8 +55,11 @@ class Create extends Component
 
     public string $adminPassword = '';
 
-    /** @var \Livewire\Features\SupportFileUploads\TemporaryUploadedFile|null */
+    /** @var TemporaryUploadedFile|null */
     public $logo = null;
+
+    /** Start the shop with the book-depot category tree. */
+    public bool $starterCategories = true;
 
     public function mount(): void
     {
@@ -123,7 +127,7 @@ class Create extends Component
             'name' => trim($this->adminName),
             'email' => Str::lower(trim($this->adminEmail)),
             'password' => $this->adminPassword,
-        ]);
+        ], $this->starterCategories);
 
         if ($this->logo) {
             ShopLogo::replace($shop, $this->logo);

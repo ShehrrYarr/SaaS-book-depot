@@ -17,12 +17,13 @@ final class CreateShop
     /**
      * @param  array<string, mixed>  $shopData  Shop attributes (name, slug, status, plan_name, expires_at, …)
      * @param  array{name: string, email: string, password: string, phone?: ?string}  $adminData
+     * @param  bool  $withStarterCategories  add the book-depot category tree (Textbooks, Notebooks & Registers, …)
      */
-    public function handle(array $shopData, array $adminData): Shop
+    public function handle(array $shopData, array $adminData, bool $withStarterCategories = false): Shop
     {
-        return DB::transaction(function () use ($shopData, $adminData) {
+        return DB::transaction(function () use ($shopData, $adminData, $withStarterCategories) {
             $shop = Shop::create($shopData);
-            $this->provisioner->provision($shop);
+            $this->provisioner->provision($shop, $withStarterCategories);
 
             $admin = CurrentShop::runAs($shop, function () use ($shop, $adminData): User {
                 $user = $shop->users()->create($adminData + ['is_active' => true]);

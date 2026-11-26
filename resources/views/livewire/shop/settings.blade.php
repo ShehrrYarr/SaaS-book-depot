@@ -26,6 +26,26 @@
                         </div>
                     </div>
                 </div>
+
+                <div class="card">
+                    <div class="card-header"><h5 class="card-title mb-0">Inventory</h5></div>
+                    <div class="card-body">
+                        <div class="row g-4">
+                            <div class="col-md-6">
+                                <x-form.input name="lowStockThreshold" label="Default low-stock alert" inputmode="numeric" required
+                                              hint="Items without their own alert level are flagged at or below this. 0 turns the default off." />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label d-block">Negative stock</label>
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="f-allowNegativeStock" wire:model="allowNegativeStock">
+                                    <label class="form-check-label" for="f-allowNegativeStock">Allow selling or removing more than is in stock</label>
+                                </div>
+                                <div class="form-text">Off is safer: the system stops you when the records show too little stock. Turn on if you often sell before entering purchases.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <div class="col-xl-4">

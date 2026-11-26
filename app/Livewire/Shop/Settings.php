@@ -11,6 +11,7 @@ use Illuminate\Support\Arr;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
 /**
@@ -38,8 +39,13 @@ class Settings extends Component
 
     public string $strn = '';
 
-    /** @var \Livewire\Features\SupportFileUploads\TemporaryUploadedFile|null */
+    /** @var TemporaryUploadedFile|null */
     public $logo = null;
+
+    // Inventory
+    public bool $allowNegativeStock = false;
+
+    public string $lowStockThreshold = '';
 
     public function mount(): void
     {
@@ -47,6 +53,9 @@ class Settings extends Component
         foreach (['name', 'phone', 'email', 'city', 'address', 'ntn', 'strn'] as $field) {
             $this->{$field} = (string) $shop->{$field};
         }
+
+        $this->allowNegativeStock = $shop->allowsNegativeStock();
+        $this->lowStockThreshold = (string) $shop->lowStockThreshold();
     }
 
     public function save(): void
@@ -54,14 +63,21 @@ class Settings extends Component
         $shop = CurrentShop::getOrFail();
 
         $this->validate(
-            Arr::except(ShopRules::details($shop), 'slug') + ShopRules::logo(),
+            Arr::except(ShopRules::details($shop), 'slug') + ShopRules::logo() + [
+                'allowNegativeStock' => ['boolean'],
+                'lowStockThreshold' => ['required', 'integer', 'min:0', 'max:100000'],
+            ],
             ShopRules::messages(),
-            ShopRules::attributes(),
+            ShopRules::attributes() + ['lowStockThreshold' => 'default low-stock alert'],
         );
 
         $shop->fill(collect(['name', 'phone', 'email', 'city', 'address', 'ntn', 'strn'])
             ->mapWithKeys(fn (string $field) => [$field => trim($this->{$field}) === '' ? null : trim($this->{$field})])
             ->all());
+        $shop->putSettings([
+            'inventory.allow_negative_stock' => $this->allowNegativeStock,
+            'inventory.low_stock_threshold' => (int) $this->lowStockThreshold,
+        ]);
         $changed = array_keys($shop->getDirty());
         $shop->save();
 

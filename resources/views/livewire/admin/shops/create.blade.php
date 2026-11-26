@@ -103,6 +103,16 @@
                     </div>
                 </div>
 
+                <div class="card mb-0">
+                    <div class="card-body">
+                        <div class="form-check form-switch mb-0">
+                            <input class="form-check-input" type="checkbox" role="switch" id="f-starterCategories" wire:model="starterCategories">
+                            <label class="form-check-label" for="f-starterCategories">Start with book-depot categories</label>
+                        </div>
+                        <div class="form-text">Textbooks, Notebooks &amp; Registers, Pens &amp; Pencils, Uniforms and more, with subcategories. The shop can change them. Units and classes are always added.</div>
+                    </div>
+                </div>
+
                 <div class="hstack gap-2 justify-content-end">
                     <a href="{{ route('admin.shops.index') }}" wire:navigate class="btn btn-light">Cancel</a>
                     <button type="submit" class="btn btn-primary" wire:loading.attr="disabled" wire:target="save, logo">

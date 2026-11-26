@@ -21,6 +21,23 @@
         </div>
     </div>
 
+    @if ($stock)
+        <div class="row g-4">
+            <div class="col-md-4">
+                <x-stat-card label="Items in the catalog" :value="number_format($stock['products'])" icon="ri-book-2-line" color="primary"
+                             hint="View products" :href="route('shop.products.index')" />
+            </div>
+            <div class="col-md-4">
+                <x-stat-card label="Low stock" :value="number_format($stock['low'])" icon="ri-error-warning-line" color="warning"
+                             hint="See what to reorder" :href="route('shop.stock.index', ['show' => 'low'])" />
+            </div>
+            <div class="col-md-4">
+                <x-stat-card label="Out of stock" :value="number_format($stock['out'])" icon="ri-close-circle-line" color="danger"
+                             hint="See which items" :href="route('shop.stock.index', ['show' => 'out'])" />
+            </div>
+        </div>
+    @endif
+
     <div class="row g-4">
         <div class="col-md-4">
             <x-stat-card label="Active staff" :value="$staffCount" icon="ri-team-line" color="primary"
@@ -44,8 +61,8 @@
             <span class="avatar avatar-lg rounded-circle bg-light text-muted d-inline-flex align-items-center justify-content-center mb-3">
                 <i class="ri-line-chart-line fs-3"></i>
             </span>
-            <h5 class="fw-semibold">Sales, stock and cash figures will appear here</h5>
-            <p class="text-muted mb-0">Once your catalog and point of sale are set up, this page shows today’s sales, cash in hand, bank balances and low-stock items.</p>
+            <h5 class="fw-semibold">Sales and cash figures will appear here</h5>
+            <p class="text-muted mb-0">Once the point of sale is set up, this page shows today’s sales, cash in hand and bank balances.</p>
         </div>
     </div>
 </div>

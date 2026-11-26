@@ -13,6 +13,77 @@
         </a>
     </li>
 
+    @can('products.view')
+        <li class="menu-title" role="presentation">Catalog &amp; stock</li>
+
+        <li class="slide">
+            <a href="{{ route('shop.products.index') }}" class="side-menu__item" role="menuitem" wire:navigate>
+                <span class="side_menu_icon"><i class="ri-book-2-line"></i></span>
+                <span class="side-menu__label">Products</span>
+            </a>
+        </li>
+
+        <li class="slide">
+            <a href="{{ route('shop.stock.index') }}" class="side-menu__item" role="menuitem" wire:navigate>
+                <span class="side_menu_icon"><i class="ri-stack-line"></i></span>
+                <span class="side-menu__label">Stock levels</span>
+            </a>
+        </li>
+
+        @can('stock.adjust')
+            <li class="slide">
+                <a href="{{ route('shop.adjustments.index') }}" class="side-menu__item" role="menuitem" wire:navigate>
+                    <span class="side_menu_icon"><i class="ri-scales-3-line"></i></span>
+                    <span class="side-menu__label">Adjustments</span>
+                </a>
+            </li>
+        @endcan
+
+        <li class="slide">
+            <a href="{{ route('shop.class-sets.index') }}" class="side-menu__item" role="menuitem" wire:navigate>
+                <span class="side_menu_icon"><i class="ri-git-repository-line"></i></span>
+                <span class="side-menu__label">Class sets</span>
+            </a>
+        </li>
+
+        <li class="slide">
+            <a href="{{ route('shop.labels.index') }}" class="side-menu__item" role="menuitem" wire:navigate>
+                <span class="side_menu_icon"><i class="ri-barcode-box-line"></i></span>
+                <span class="side-menu__label">Print labels</span>
+            </a>
+        </li>
+
+        @canany(['products.manage', 'products.import'])
+            <li class="slide">
+                <a href="#!" class="side-menu__item" role="menuitem">
+                    <span class="side_menu_icon"><i class="ri-settings-4-line"></i></span>
+                    <span class="side-menu__label">Catalog setup</span>
+                    <i class="ri-arrow-down-s-line side-menu__angle"></i>
+                </a>
+                <ul class="slide-menu" role="menu">
+                    @can('products.manage')
+                        <li class="slide"><a href="{{ route('shop.categories.index') }}" class="side-menu__item" role="menuitem" wire:navigate>Categories</a></li>
+                        <li class="slide"><a href="{{ route('shop.catalog.setup') }}" class="side-menu__item" role="menuitem" wire:navigate>Publishers, units &amp; classes</a></li>
+                    @endcan
+                    @can('products.import')
+                        <li class="slide"><a href="{{ route('shop.products.import') }}" class="side-menu__item" role="menuitem" wire:navigate>Import from Excel</a></li>
+                    @endcan
+                </ul>
+            </li>
+        @endcanany
+    @endcan
+
+    @can('customers.view')
+        <li class="menu-title" role="presentation">Customers</li>
+
+        <li class="slide">
+            <a href="{{ route('shop.schools.index') }}" class="side-menu__item" role="menuitem" wire:navigate>
+                <span class="side_menu_icon"><i class="ri-community-line"></i></span>
+                <span class="side-menu__label">Schools</span>
+            </a>
+        </li>
+    @endcan
+
     @canany(['users.manage', 'roles.manage', 'settings.manage'])
         <li class="menu-title" role="presentation">Administration</li>
 

@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Admin\AdminLogoutController;
 use App\Http\Controllers\Admin\StartImpersonationController;
+use App\Http\Controllers\Shop\ImportTemplateController;
+use App\Http\Controllers\Shop\LabelSheetController;
 use App\Http\Controllers\Shop\LeaveImpersonationController;
 use App\Http\Controllers\Shop\ShopLogoutController;
 use App\Http\Controllers\ShopLogoController;
@@ -56,6 +58,40 @@ Route::prefix('shop/{shop}')->name('shop.')->middleware('shop')->group(function 
 
         Route::livewire('/', Shop\Dashboard::class)->name('dashboard');
         Route::livewire('account', Shop\Account::class)->name('account');
+
+        // Catalog and stock
+        Route::middleware('can:products.view')->group(function () {
+            Route::livewire('products', Shop\Catalog\Products\Index::class)->name('products.index');
+            Route::livewire('products/{product}', Shop\Catalog\Products\Show::class)->whereNumber('product')->name('products.show');
+            Route::livewire('stock', Shop\Inventory\Stock::class)->name('stock.index');
+            Route::livewire('stock/history', Shop\Inventory\Movements::class)->name('stock.movements');
+            Route::livewire('labels', Shop\Catalog\Labels::class)->name('labels.index');
+            Route::get('labels/print', LabelSheetController::class)->name('labels.print');
+            Route::livewire('class-sets', Shop\ClassSets\Index::class)->name('class-sets.index');
+        });
+
+        Route::middleware('can:products.manage')->group(function () {
+            Route::livewire('products/create', Shop\Catalog\Products\Form::class)->name('products.create');
+            Route::livewire('products/{product}/edit', Shop\Catalog\Products\Form::class)->whereNumber('product')->name('products.edit');
+            Route::livewire('categories', Shop\Catalog\Categories::class)->name('categories.index');
+            Route::livewire('catalog-setup', Shop\Catalog\Setup::class)->name('catalog.setup');
+            Route::livewire('class-sets/create', Shop\ClassSets\Form::class)->name('class-sets.create');
+            Route::livewire('class-sets/{classSet}/edit', Shop\ClassSets\Form::class)->whereNumber('classSet')->name('class-sets.edit');
+        });
+
+        Route::middleware('can:products.import')->group(function () {
+            Route::livewire('products/import', Shop\Catalog\Import::class)->name('products.import');
+            Route::get('products/import/template', ImportTemplateController::class)->name('products.import.template');
+        });
+
+        Route::middleware('can:stock.adjust')->group(function () {
+            Route::livewire('stock/adjustments', Shop\Inventory\Adjustments\Index::class)->name('adjustments.index');
+            Route::livewire('stock/adjustments/create', Shop\Inventory\Adjustments\Create::class)->name('adjustments.create');
+            Route::livewire('stock/adjustments/{adjustment}', Shop\Inventory\Adjustments\Show::class)->whereNumber('adjustment')->name('adjustments.show');
+        });
+
+        // Customers (schools now; individual customers join in Phase 3)
+        Route::livewire('schools', Shop\Schools\Index::class)->middleware('can:customers.view')->name('schools.index');
 
         Route::livewire('staff', Shop\Staff\Index::class)->middleware('can:users.manage')->name('staff.index');
 

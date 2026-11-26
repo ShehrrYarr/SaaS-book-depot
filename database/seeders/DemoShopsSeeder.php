@@ -27,6 +27,7 @@ class DemoShopsSeeder extends Seeder
                     'status' => ShopStatus::Active, 'plan_name' => 'Standard', 'expires_at' => now()->addYear()->toDateString(),
                 ],
                 'admin' => ['name' => 'Bilal Ahmed', 'email' => 'owner@al-noor.test'],
+                'catalog' => true,
                 'staff' => [
                     ['name' => 'Sana Iqbal', 'email' => 'cashier@al-noor.test', 'role' => DefaultRoles::CASHIER],
                     ['name' => 'Usman Tariq', 'email' => 'stock@al-noor.test', 'role' => DefaultRoles::INVENTORY_MANAGER],
@@ -61,7 +62,7 @@ class DemoShopsSeeder extends Seeder
                 continue;
             }
 
-            $shop = $createShop->handle($demo['shop'], $demo['admin'] + ['password' => self::PASSWORD]);
+            $shop = $createShop->handle($demo['shop'], $demo['admin'] + ['password' => self::PASSWORD], withStarterCategories: true);
 
             CurrentShop::runAs($shop, function () use ($shop, $demo) {
                 foreach ($demo['staff'] as $member) {
@@ -72,6 +73,10 @@ class DemoShopsSeeder extends Seeder
                     ])->assignRole($member['role']);
                 }
             });
+
+            if ($demo['catalog'] ?? false) {
+                app(DemoCatalogSeeder::class)->seed($shop);
+            }
         }
     }
 }

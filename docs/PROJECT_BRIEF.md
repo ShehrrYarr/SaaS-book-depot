@@ -3,7 +3,7 @@
 A multi-tenant SaaS for Pakistani book depots and school suppliers. It covers a per-shop POS, inventory, school orders, ledgers and reports. It's built on Laravel 12 and the Herozi template, and pages switch without full reloads (Livewire `wire:navigate`).
 
 - **Agreed:** 2026-11-26, from the original build specification plus a 7-round Q&A.
-- **Status:** Phase 1 (SaaS foundation) finished 2026-11-26. Next step is Phase 2 (catalog & inventory).
+- **Status:** Phase 2 (catalog & inventory) finished 2026-11-26. Next step is Phase 3 (parties, accounts & purchasing).
 - **Precedence:** this file is the source of truth. Where it differs from the original spec, this file wins.
 
 ---
@@ -123,6 +123,18 @@ These weren't asked in the Q&A. Each is an ordinary choice that's easy to change
 23. **Theme:** Herozi's vertical layout. The theme customizer panel is hidden from shop users, and the light/dark toggle stays.
 24. **Herozi demo pages** stay reachable on a local-only route during the build and are removed before production.
 
+Chosen while building Phase 2:
+
+25. **Item structure:** an item (product) has one or more variants (sizes, colours, rulings: up to three options). Stock and SKUs belong to variants. Each variant is sold in its base unit and optionally in packs, each with its own barcode and Retail/Wholesale/School prices.
+26. **Packs are set per item:** a pack (e.g. Dozen = 12) and its prices apply to every variant of the item; each variant's pack gets its own barcode.
+27. **Generated codes:** SKUs are the category's code plus a shop-wide number (`NBK-00012`). Generated barcodes are EAN-13 in GS1's in-store range (starting with 2), numbered per shop, so they never clash with publishers' ISBN barcodes.
+28. **Low-stock alerts:** each variant can have its own alert level; otherwise the shop default (5, changeable in Shop settings) applies, and 0 turns the default off.
+29. **Average cost** is shop-wide rather than per location, and an item with no stock takes its usual cost price as its average.
+30. **Schools are customers** (type "school") in one customers table, so Phase 3's ledgers, payments and price levels treat them alike. Class sets can also be for "any school".
+31. **Class sets** list items in base units and have no fixed price: the set's price is the sum of its items' current prices at the customer's price level. Items can be marked optional (they start unticked at the till).
+32. **Import:** up to 2,000 rows per file. Rows whose SKU already exists update that item's prices, cost and alert level only. Missing categories are created; units and classes must already exist. An item with any bad row is skipped as a whole and reported.
+33. **Deleting vs archiving:** items and variants with stock history or in a class set can only be archived (a pack can always be removed; the history keeps its name). Stock adjustments can't be edited; a correction is another adjustment.
+
 ---
 
 ## 4. Technical approach
@@ -156,7 +168,15 @@ These weren't asked in the Q&A. Each is an ordinary choice that's easy to change
   - Anything a new shop needs (Cash in Hand in Phase 3, print settings in Phase 4, …) becomes an idempotent step in `ShopProvisioner`, so existing shops get it from the sync command too.
   - Sensitive actions are recorded with `Audit::record()`. During a support session it records the Super Admin "(as staff member)".
   - Guest pages (find shop, logins) and app pages load different Herozi layout scripts, so moving between them is always a full page load, never `wire:navigate`.
-- **Packages:** `livewire/livewire` 4.4 and `spatie/laravel-permission` 6.25 (teams = shops). The audit trail (`audit_logs` table) and impersonation are small in-house pieces instead of `spatie/laravel-activitylog` and `lab404/laravel-impersonate`, since the needs are narrow. Still to choose: `picqer/php-barcode-generator` (labels) and `openspout/openspout` or `maatwebsite/excel` (import), in Phase 2.
+- **Phase 2 rules every later module follows:**
+  - Stock changes only through `App\Services\Inventory\StockService::apply()`. It locks the variants (in id order) and their stock rows, refuses negative stock unless the shop allows it, keeps the weighted-average cost, and writes the append-only `stock_movements` ledger. Purchases (Phase 3) and sales and returns (Phase 4) call it with their own movement type and pass the bill or sale as the reference (add the model to the morph map in `AppServiceProvider`).
+  - Products are created and edited only through `App\Services\Catalog\SaveProduct`, which the product form and the import share.
+  - Money and quantities are decimal strings computed with `App\Support\Decimal` (bcmath), never floats. Views print them with `money()` and `qty()`.
+  - Document numbers come from `App\Support\Sequence::nextNumber()` (per shop, locked, no gaps on rollback), e.g. `ADJ-00001`. Invoices, quotations and orders use it in Phase 4.
+  - Prices: `ProductUnit::priceFor(PriceLevel)` falls back to Retail when a level price is blank. Use it everywhere a price is shown or charged.
+  - Livewire pages that pick items use the `WithItemPicker` trait and `<x-item-picker>`: words match name, SKU, options or ISBN; Enter on an exact barcode or SKU picks at once (scanners).
+  - Users without `products.view-cost` never receive cost figures: components leave cost fields empty and saving keeps the stored cost.
+- **Packages:** `livewire/livewire` 4.4 and `spatie/laravel-permission` 6.25 (teams = shops); `picqer/php-barcode-generator` 3.3 (label barcodes as SVG) and `openspout/openspout` 4.28 (Excel/CSV import and the template; lighter than `maatwebsite/excel`). The audit trail (`audit_logs` table) and impersonation are small in-house pieces instead of `spatie/laravel-activitylog` and `lab404/laravel-impersonate`, since the needs are narrow.
 
 ---
 

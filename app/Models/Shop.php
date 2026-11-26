@@ -22,6 +22,9 @@ class Shop extends Model
     /** A banner warns shop staff this many days before the subscription expires. */
     public const EXPIRY_WARNING_DAYS = 7;
 
+    /** Items without their own low-stock alert level use this one (changeable in shop settings). */
+    public const DEFAULT_LOW_STOCK_THRESHOLD = 5;
+
     protected $fillable = [
         'name', 'slug', 'phone', 'email', 'address', 'city', 'logo_path', 'ntn', 'strn',
         'status', 'plan_name', 'expires_at', 'suspension_reason', 'suspended_at', 'settings',
@@ -59,6 +62,39 @@ class Shop extends Model
     public function roles(): HasMany
     {
         return $this->hasMany(Role::class, 'shop_id');
+    }
+
+    /** The location stock goes to until branches are switched on. */
+    public function defaultLocation(): Location
+    {
+        return $this->locations()->where('is_default', true)->firstOrFail();
+    }
+
+    /** A value from the settings JSON, e.g. setting('inventory.allow_negative_stock'). */
+    public function setting(string $key, mixed $default = null): mixed
+    {
+        return data_get($this->settings ?? [], $key, $default);
+    }
+
+    /** Sets values in the settings JSON (not saved until save()). */
+    public function putSettings(array $values): void
+    {
+        $settings = $this->settings ?? [];
+        foreach ($values as $key => $value) {
+            data_set($settings, $key, $value);
+        }
+        $this->settings = $settings;
+    }
+
+    /** Selling or removing more than is in stock is blocked unless the shop allows it. */
+    public function allowsNegativeStock(): bool
+    {
+        return (bool) $this->setting('inventory.allow_negative_stock', false);
+    }
+
+    public function lowStockThreshold(): int
+    {
+        return (int) $this->setting('inventory.low_stock_threshold', self::DEFAULT_LOW_STOCK_THRESHOLD);
     }
 
     /** The shop's first Shop Admin account (the one created with the shop). */
