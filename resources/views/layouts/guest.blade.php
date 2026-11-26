@@ -17,6 +17,10 @@
     {{ $slot ?? '' }}
     @yield('content')
 
+    @if (session('toast'))
+        <div x-data x-init="BookDepot.toast(@js(session('toast')))"></div>
+    @endif
+
     @livewireScripts
 </body>
 

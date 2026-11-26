@@ -35,6 +35,17 @@
                     <span class="badge bg-warning-subtle text-warning fw-semibold d-none d-sm-inline-block">
                         <i class="ri-flask-line me-1"></i>Developer playground · local only
                     </span>
+                @elseif ($area === 'admin')
+                    <span class="badge bg-primary-subtle text-primary fw-semibold d-none d-sm-inline-block">
+                        <i class="ri-shield-star-line me-1"></i>Super Admin
+                    </span>
+                @elseif ($area === 'shop' && isset($currentShop))
+                    <span class="hstack gap-2 d-none d-sm-flex">
+                        @if ($currentShop->logoUrl())
+                            <img src="{{ $currentShop->logoUrl() }}" alt="" class="avatar avatar-xs rounded-2 object-fit-contain">
+                        @endif
+                        <span class="fw-semibold text-truncate" style="max-width: 18rem">{{ $currentShop->name }}</span>
+                    </span>
                 @endif
             </div>
 
@@ -67,18 +78,52 @@
                     </button>
                 </div>
 
-                @auth
-                    {{-- Profile menu: filled in during Phase 1 (logout, profile, shop switcher) --}}
+                @php
+                    $accountUser = match ($area) {
+                        'admin' => auth('admin')->user(),
+                        'shop' => auth('web')->user(),
+                        default => null,
+                    };
+                @endphp
+                @if ($accountUser)
                     <div class="dropdown profile-dropdown features-dropdown">
                         <button type="button" class="btn profile-btn shadow-none px-0 hstack gap-0 gap-sm-3" data-bs-toggle="dropdown" aria-expanded="false">
                             <span class="avatar-item avatar avatar-title bg-primary-subtle text-primary fw-semibold">
-                                {{ str(auth()->user()->name)->substr(0, 1)->upper() }}
+                                {{ str($accountUser->name)->substr(0, 1)->upper() }}
                             </span>
-                            <span class="h6 d-none d-xl-inline-block text-start fw-semibold mb-0">{{ auth()->user()->name }}</span>
+                            <span class="d-none d-xl-block text-start">
+                                <span class="h6 d-block fw-semibold mb-0">{{ $accountUser->name }}</span>
+                                <span class="d-block fs-12 text-muted">
+                                    {{ $area === 'admin' ? 'Super Admin' : ($accountUser->primaryRole()?->name ?? 'Staff') }}
+                                </span>
+                            </span>
                         </button>
-                        <div class="dropdown-menu dropdown-menu-end"></div>
+                        <div class="dropdown-menu dropdown-menu-end">
+                            <span class="dropdown-header fs-12 text-truncate">{{ $accountUser->email }}</span>
+                            @if ($area === 'shop')
+                                <a class="dropdown-item" href="{{ route('shop.account') }}" wire:navigate>
+                                    <i class="ri-user-settings-line me-2"></i>My account
+                                </a>
+                            @endif
+                            <div class="dropdown-divider"></div>
+                            @if ($area === 'shop' && \App\Support\Impersonation::active())
+                                <form method="POST" action="{{ route('shop.impersonation.leave') }}">
+                                    @csrf
+                                    <button type="submit" class="dropdown-item text-warning">
+                                        <i class="ri-arrow-go-back-line me-2"></i>End support session
+                                    </button>
+                                </form>
+                            @else
+                                <form method="POST" action="{{ $area === 'admin' ? route('admin.logout') : route('shop.logout') }}">
+                                    @csrf
+                                    <button type="submit" class="dropdown-item text-danger">
+                                        <i class="ri-logout-box-r-line me-2"></i>Sign out
+                                    </button>
+                                </form>
+                            @endif
+                        </div>
                     </div>
-                @endauth
+                @endif
             </div>
 
         </div>

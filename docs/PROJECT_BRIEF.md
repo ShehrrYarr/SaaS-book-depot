@@ -3,7 +3,7 @@
 A multi-tenant SaaS for Pakistani book depots and school suppliers. It covers a per-shop POS, inventory, school orders, ledgers and reports. It's built on Laravel 12 and the Herozi template, and pages switch without full reloads (Livewire `wire:navigate`).
 
 - **Agreed:** 2026-11-26, from the original build specification plus a 7-round Q&A.
-- **Status:** Phase 0 (groundwork) finished 2026-11-26. Next step is Phase 1 (SaaS foundation).
+- **Status:** Phase 1 (SaaS foundation) finished 2026-11-26. Next step is Phase 2 (catalog & inventory).
 - **Precedence:** this file is the source of truth. Where it differs from the original spec, this file wins.
 
 ---
@@ -149,7 +149,14 @@ These weren't asked in the Q&A. Each is an ordinary choice that's easy to change
   - Livewire's Back-button cache stores the raw page HTML. Every JavaScript widget must therefore be an Alpine component that cleans up in `destroy()` (`apexChart`, `choices`, `datePicker`, `x-tooltip` in `alpine-components.js`), never a script that runs once.
   - Choices.js v11 sends its value in a way `wire:model` misreads, and double-escapes labels. Always use the `choices` Alpine component, which handles both.
   - The playground at `/_dev/playground` (local only) exercises all of the above; re-check it after changing the shell.
-- **Candidate packages** (versions checked at install): `livewire/livewire`, `spatie/laravel-permission` (teams = shops), `spatie/laravel-activitylog`, `lab404/laravel-impersonate` (or a small custom version), `picqer/php-barcode-generator`, and `openspout/openspout` or `maatwebsite/excel` for import.
+- **Phase 1 rules every later module follows:**
+  - Every business model uses the `BelongsToShop` trait: a fail-closed scope (no current shop means an exception, never another shop's rows), automatic `shop_id`, and no moving rows between shops. Shop users are the one exception (login has to find them first); the `shop.member` middleware checks their membership.
+  - Outside a shop request (jobs, commands, seeders), wrap tenant work in `CurrentShop::runAs($shop, …)`. Use `CurrentShop::bypass()` only for deliberate cross-shop platform figures.
+  - New permissions go in `App\Support\Permissions\PermissionRegistry`, then run `php artisan bookdepot:sync-permissions`. Pages check them with `can:` route middleware; actions inside components call `$this->authorize()`.
+  - Anything a new shop needs (Cash in Hand in Phase 3, print settings in Phase 4, …) becomes an idempotent step in `ShopProvisioner`, so existing shops get it from the sync command too.
+  - Sensitive actions are recorded with `Audit::record()`. During a support session it records the Super Admin "(as staff member)".
+  - Guest pages (find shop, logins) and app pages load different Herozi layout scripts, so moving between them is always a full page load, never `wire:navigate`.
+- **Packages:** `livewire/livewire` 4.4 and `spatie/laravel-permission` 6.25 (teams = shops). The audit trail (`audit_logs` table) and impersonation are small in-house pieces instead of `spatie/laravel-activitylog` and `lab404/laravel-impersonate`, since the needs are narrow. Still to choose: `picqer/php-barcode-generator` (labels) and `openspout/openspout` or `maatwebsite/excel` (import), in Phase 2.
 
 ---
 

@@ -2,22 +2,22 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-// use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
     /**
-     * Seed the application's database.
+     * `php artisan migrate:fresh --seed` on a development machine gives you a
+     * Super Admin plus three demo shops. In production only the Super Admin
+     * is created, from SEED_SUPER_ADMIN_* environment variables.
+     * Sign-in details for local use: docs/LOCAL_SETUP.md.
      */
     public function run(): void
     {
-        // User::factory(10)->create();
+        $this->call(SuperAdminSeeder::class);
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        if (app()->environment(['local', 'testing'])) {
+            $this->call(DemoShopsSeeder::class);
+        }
     }
 }

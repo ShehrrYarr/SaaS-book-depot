@@ -12,6 +12,8 @@
 @php
     $area = $area ?? 'dev';
     $homeUrl = match ($area) {
+        'admin' => route('admin.dashboard'),
+        'shop' => route('shop.dashboard'),
         'dev' => route('dev.playground'),
         default => url('/'),
     };
@@ -34,6 +36,7 @@
 
     <main class="app-wrapper">
         <div class="app-container">
+            @include('layouts.partials.notices', ['area' => $area])
             {{ $slot }}
         </div>
     </main>

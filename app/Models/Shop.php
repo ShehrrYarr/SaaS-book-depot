@@ -1,0 +1,122 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\ShopStatus;
+use App\Models\Scopes\ShopScope;
+use App\Support\Permissions\DefaultRoles;
+use App\Support\Tenancy\CurrentShop;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
+
+/**
+ * A book depot / school supplier: the tenant. Its slug is its address
+ * (/shop/{slug}) and the code staff type on the "Find your shop" page.
+ */
+class Shop extends Model
+{
+    use HasFactory;
+
+    /** A banner warns shop staff this many days before the subscription expires. */
+    public const EXPIRY_WARNING_DAYS = 7;
+
+    protected $fillable = [
+        'name', 'slug', 'phone', 'email', 'address', 'city', 'logo_path', 'ntn', 'strn',
+        'status', 'plan_name', 'expires_at', 'suspension_reason', 'suspended_at', 'settings',
+    ];
+
+    /** Mirrors the column default, so new instances have a status before being reloaded. */
+    protected $attributes = ['status' => 'trial'];
+
+    protected function casts(): array
+    {
+        return [
+            'status' => ShopStatus::class,
+            'expires_at' => 'date',
+            'suspended_at' => 'datetime',
+            'settings' => 'array',
+        ];
+    }
+
+    public function getRouteKeyName(): string
+    {
+        return 'slug';
+    }
+
+    public function users(): HasMany
+    {
+        return $this->hasMany(User::class);
+    }
+
+    /** The relation already filters by this shop, so the current-shop scope isn't needed. */
+    public function locations(): HasMany
+    {
+        return $this->hasMany(Location::class)->withoutGlobalScope(ShopScope::class);
+    }
+
+    public function roles(): HasMany
+    {
+        return $this->hasMany(Role::class, 'shop_id');
+    }
+
+    /** The shop's first Shop Admin account (the one created with the shop). */
+    public function primaryAdmin(): ?User
+    {
+        return CurrentShop::runAs($this, fn () => $this->users()->role(DefaultRoles::SHOP_ADMIN)->orderBy('id')->first());
+    }
+
+    public function isExpired(): bool
+    {
+        return $this->expires_at !== null && $this->expires_at->copy()->endOfDay()->isPast();
+    }
+
+    /** Why staff can't use the shop right now: 'suspended', 'expired', or null when they can. */
+    public function blockedReason(): ?string
+    {
+        return match (true) {
+            $this->status === ShopStatus::Suspended => 'suspended',
+            $this->isExpired() => 'expired',
+            default => null,
+        };
+    }
+
+    public function isAccessible(): bool
+    {
+        return $this->blockedReason() === null;
+    }
+
+    /** Whole days until the expiry date (0 = expires today, negative = already expired). */
+    public function daysUntilExpiry(): ?int
+    {
+        return $this->expires_at === null ? null : (int) today()->diffInDays($this->expires_at, false);
+    }
+
+    public function isExpiringSoon(): bool
+    {
+        $days = $this->daysUntilExpiry();
+
+        return $days !== null && $days >= 0 && $days <= self::EXPIRY_WARNING_DAYS;
+    }
+
+    public function logoUrl(): ?string
+    {
+        return $this->logo_path
+            ? route('media.shop-logo', ['shop' => $this, 'v' => $this->updated_at?->timestamp])
+            : null;
+    }
+
+    /** "Al-Noor Book Depot" → "AN". Hyphens split words too. */
+    public function initials(): string
+    {
+        return collect(preg_split('/[\s\-]+/u', $this->name, -1, PREG_SPLIT_NO_EMPTY))->take(2)
+            ->map(fn (string $word) => Str::upper(Str::substr($word, 0, 1)))
+            ->implode('');
+    }
+
+    public function loginUrl(): string
+    {
+        return route('shop.login', ['shop' => $this]);
+    }
+}

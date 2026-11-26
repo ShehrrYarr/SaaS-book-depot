@@ -123,6 +123,73 @@
     };
 
     /* ------------------------------------------------------------------ *
+     * Toasts and confirmations (SweetAlert2)
+     *
+     * From Livewire:   $this->dispatch('toast', message: 'Saved', type: 'success');
+     * After redirect:  session()->flash('toast', ['message' => 'Saved']);  (layouts render it)
+     * Confirm first:   x-on:click="BookDepot.confirm({ title: 'Suspend shop?' }).then(ok => ok && $wire.suspend())"
+     * ------------------------------------------------------------------ */
+
+    BookDepot.toast = function ({ message, type = 'success' } = {}) {
+        if (!window.Swal || !message) {
+            return;
+        }
+        Swal.fire({
+            toast: true,
+            position: 'top-end',
+            icon: type,
+            title: message,
+            showConfirmButton: false,
+            timer: 3500,
+            timerProgressBar: true,
+        });
+    };
+
+    /** Resolves to true when the user confirms. */
+    BookDepot.confirm = function ({ title = 'Are you sure?', text = '', confirmText = 'Yes, continue', icon = 'warning', danger = true } = {}) {
+        if (!window.Swal) {
+            return Promise.resolve(window.confirm(title));
+        }
+        return Swal.fire({
+            title,
+            text,
+            icon,
+            showCancelButton: true,
+            confirmButtonText: confirmText,
+            cancelButtonText: 'Cancel',
+            reverseButtons: true,
+            focusCancel: danger,
+            buttonsStyling: false,
+            customClass: {
+                confirmButton: danger ? 'btn btn-danger' : 'btn btn-primary',
+                cancelButton: 'btn btn-light me-2',
+            },
+        }).then((result) => result.isConfirmed);
+    };
+
+    window.addEventListener('toast', (event) => BookDepot.toast(event.detail || {}));
+
+    /**
+     * When a Livewire update is refused: 401 (signed out, deactivated, shop
+     * suspended, support session ended) reloads the page, which redirects
+     * to the right login screen; 403 shows a toast instead of Livewire's raw
+     * error popup.
+     */
+    document.addEventListener('livewire:init', () => {
+        Livewire.interceptRequest(({ onError }) => {
+            onError(({ response, preventDefault }) => {
+                if (response.status === 401) {
+                    preventDefault();
+                    window.location.reload();
+                } else if (response.status === 403) {
+                    preventDefault();
+                    BookDepot.toast({ type: 'error', message: 'You don’t have permission to do that.' });
+                }
+            });
+        });
+    });
+
+    /* ------------------------------------------------------------------ *
      * Hooks Herozi's layout.js expects (normally defined in sidebar.js,
      * which this app doesn't load).
      * ------------------------------------------------------------------ */
