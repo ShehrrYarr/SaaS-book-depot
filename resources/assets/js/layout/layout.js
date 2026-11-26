@@ -292,6 +292,4 @@ function updateLayout() {
 
   // Update layout on window resize
 }
-console.log("AUTH_LAYOUT is", DEFAULT_VALUES.AUTH_LAYOUT);
-console.log(window.DEFAULT_VALUES);
 updateLayout();

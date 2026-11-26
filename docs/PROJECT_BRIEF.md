@@ -3,7 +3,7 @@
 A multi-tenant SaaS for Pakistani book depots and school suppliers. It covers a per-shop POS, inventory, school orders, ledgers and reports. It's built on Laravel 12 and the Herozi template, and pages switch without full reloads (Livewire `wire:navigate`).
 
 - **Agreed:** 2026-11-26, from the original build specification plus a 7-round Q&A.
-- **Status:** Pre-build. Next step is Phase 0 (groundwork).
+- **Status:** Phase 0 (groundwork) finished 2026-11-26. Next step is Phase 1 (SaaS foundation).
 - **Precedence:** this file is the source of truth. Where it differs from the original spec, this file wins.
 
 ---
@@ -22,11 +22,11 @@ A multi-tenant SaaS for Pakistani book depots and school suppliers. It covers a 
 | Version control | Not a git repository yet |
 | Location | Inside OneDrive. Kept there by choice; pause sync during large installs and builds |
 
-### Problems to fix in Phase 0
-1. `routes/web.php` has a catch-all `Route::get('{page}')` that serves the demo pages. It would capture app routes such as `/login`. The demo pages move behind a local-only route.
-2. Views extend `partials.layouts.master`, but the folder is named `partials/Layouts`. That works on Windows and fails on Linux servers, so the folder gets renamed to lowercase.
-3. Herozi's JavaScript starts on `DOMContentLoaded` and inside IIFEs, and every page loads `app.js` as a module. None of that runs again after a `wire:navigate` page switch, so a central init/teardown layer is needed.
-4. The master layout has small markup errors: a stray `">` after the favicon link, and `<main>`/`<div>` are never closed in the layout itself.
+### Problems found at the start, all fixed in Phase 0
+1. `routes/web.php` had a catch-all `Route::get('{page}')` serving the demo pages, which would have captured app routes such as `/login`. The demo pages now live in `resources/views/herozi/` behind the local-only route `/_dev/herozi/{page}`.
+2. Views extended `partials.layouts.master`, but the folder was named `partials/Layouts`. That works on Windows and fails on Linux servers. Renamed to lowercase.
+3. Herozi's JavaScript starts on `DOMContentLoaded` and inside IIFEs, so it doesn't survive `wire:navigate`. Replaced by `resources/assets/js/bookdepot/spa.js` plus Alpine components (see §4).
+4. Stray `">` after `asset()` attributes in Herozi partials: removed. (`<main>`/`<div>` turned out to be closed in `bottom-wrapper`.)
 
 ---
 
@@ -126,7 +126,7 @@ These weren't asked in the Q&A. Each is an ordinary choice that's easy to change
 ---
 
 ## 4. Technical approach
-- **Livewire** (latest stable release that supports Laravel 12, confirmed at install) with Alpine.js, which ships with Livewire. Herozi's assets keep using Laravel Mix, so Vite isn't needed.
+- **Livewire 4.4** (installed in Phase 0) with Alpine.js, which ships with Livewire. Components are class-based (`app/Livewire/…` plus a Blade view); `config/livewire.php` makes `make:livewire` generate that style. Herozi's assets keep using Laravel Mix (`npx mix`, works on Node 24), so Vite isn't needed.
 - **No-reload navigation:**
   - Every internal link uses `wire:navigate`.
   - The sidebar and topbar stay mounted across pages with `@persist`.
@@ -143,6 +143,12 @@ These weren't asked in the Q&A. Each is an ordinary choice that's easy to change
   - `stock_movements` and `account_transactions` are append-only ledgers. Cached balances can be rebuilt from them.
   - Checkout can be safely retried without creating a duplicate sale.
   - Money is stored as exact decimals, never floats.
+- **Phase 0 findings that later phases rely on:**
+  - WAMP's MySQL creates MyISAM tables by default (no transactions, no row locks). `config/database.php` forces InnoDB; never remove that.
+  - On every `wire:navigate`, Livewire removes `<html>` attributes that the server didn't render. Herozi keeps its theme (dark mode, sidebar mode) there, so `spa.js` restores them immediately.
+  - Livewire's Back-button cache stores the raw page HTML. Every JavaScript widget must therefore be an Alpine component that cleans up in `destroy()` (`apexChart`, `choices`, `datePicker`, `x-tooltip` in `alpine-components.js`), never a script that runs once.
+  - Choices.js v11 sends its value in a way `wire:model` misreads, and double-escapes labels. Always use the `choices` Alpine component, which handles both.
+  - The playground at `/_dev/playground` (local only) exercises all of the above; re-check it after changing the shell.
 - **Candidate packages** (versions checked at install): `livewire/livewire`, `spatie/laravel-permission` (teams = shops), `spatie/laravel-activitylog`, `lab404/laravel-impersonate` (or a small custom version), `picqer/php-barcode-generator`, and `openspout/openspout` or `maatwebsite/excel` for import.
 
 ---
