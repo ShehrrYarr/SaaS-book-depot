@@ -59,7 +59,15 @@ Al-Noor's money and purchasing (`DemoAccountsSeeder`, also made up):
 - Green Valley School on School prices with a credit limit, an opening balance and a part payment; a teacher who paid by card; a photocopy shop on Wholesale prices
 - Two expenses and a cash deposit into the bank
 
-Al-Noor's selling (`DemoSalesSeeder`):
+Al-Noor's catalog and accounts are set up as of about three months ago. Its trading since then (`DemoHistorySeeder`), so the dashboard and reports have history:
+
+- A cashier's shift six days a week with counter sales in cash or by card; most counts are exact, a few are a little over or short
+- Green Valley and Sunrise buying class sets on account every few days and paying about half of what they owe by bank each month
+- Weekly restocks on credit from Urdu Bazaar Book Distributors (textbooks) and Noor Paper Mills (registers, pens, paper), about half paid each month
+- Rent from the bank on the 5th, electricity in cash on the 12th, tea on Saturdays, and Saturday cash deposits into the bank
+- Uniforms and the geometry box aren't restocked, so they show up on the reorder report
+
+Al-Noor's selling today (`DemoSalesSeeder`):
 
 - A closed shift by the cashier with four sales (cash with change, the Class 5 booklist paid by card and cash, a dozen registers on Mrs. Farah's account) and a returned pen; the count came out Rs. 20 short
 - An open quotation for Sunrise Grammar School, and a Green Valley School order with a Rs. 10,000 advance and its first delivery
@@ -103,6 +111,21 @@ Al-Noor's selling (`DemoSalesSeeder`):
 - **School orders → SO-00001 → Deliver** the remaining readers; voiding that invoice puts them back on the order. **Quotations → QT-00001 → Make it an order.**
 - **Print & invoices** (Administration): type a header line in Urdu and watch the receipt and A4 previews; change a document prefix.
 - **Shop settings → Sales, tax & credit**: switch prices to include GST.
+
+**Dashboards and reports (Phase 5)**, signed in as the Al-Noor owner:
+
+- **Dashboard**: today's and this month's sales (against the same days last month), gross profit, the last 30 days as a chart, how this month's sales were paid, best sellers, who owes the most and the latest sales.
+- **Reports** (in the menu) lists every report. Try **Sales summary** with "Choose dates" over three months: it groups by month. **By customer** ranks the schools.
+- **Sales & profit by item**: switch to **By category**, sort by profit or margin.
+- **Profit & loss**: revenue, cost of goods, expenses and net profit, with the last six months as a chart.
+- **Receivable aging** and **Payable aging**: what's owed, split by age; change "As of" to a past date.
+- **Stock valuation**, **Stock movement by item** (click an item for its stock history), **Low stock & reorder**, **Payment methods**, **Cash & bank summary**.
+- Every report has **Excel** and **Print** buttons.
+- **Schools → Green Valley School → Print statement** prints its account for the dates chosen.
+- Sign in as the inventory manager (`stock@al-noor.test`): the sales and stock reports open, but there's no cost, profit, aging or valuation. The cashier has no reports and sees only their own sales on the dashboard.
+- **Super Admin → Dashboard**: invoices per month across shops, the busiest shops and each shop's usage (counts only).
+
+Phase 5 has no new tables. An existing local database already shows every report, but its history starts the day it was seeded; `php artisan migrate:fresh --seed` rebuilds the demo with three months of history (it wipes the local data).
 
 An existing local database picks up Phase 4 with `php artisan migrate` (the demo sales come with `migrate:fresh --seed`). Receipts print from Chrome; for printing without a dialog, start Chrome on the till computer with `--kiosk-printing` and make the receipt printer its default.
 

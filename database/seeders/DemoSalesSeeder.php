@@ -6,7 +6,7 @@ use App\Enums\PaymentMethod;
 use App\Models\Account;
 use App\Models\Customer;
 use App\Models\ProductUnit;
-use App\Models\Sale;
+use App\Models\Quotation;
 use App\Models\Shop;
 use App\Models\User;
 use App\Services\Money\RecordPayment;
@@ -24,8 +24,9 @@ use Illuminate\Support\Str;
  * Selling for a demo shop that already has the demo catalog and accounts:
  * one closed cashier's shift (cash sales, a card split, a credit sale and a
  * return, Rs. 20 short at the count), the owner's approval PIN, an open
- * quotation, and a school order with an advance and one delivery. Skips a
- * shop that already has sales.
+ * quotation, and a school order with an advance and one delivery, all
+ * dated today (DemoHistorySeeder adds the months before). Skips a shop
+ * that already has a quotation.
  */
 class DemoSalesSeeder
 {
@@ -35,7 +36,7 @@ class DemoSalesSeeder
     public function seed(Shop $shop): void
     {
         CurrentShop::runAs($shop, function () use ($shop) {
-            if (Sale::query()->exists()) {
+            if (Quotation::query()->exists()) {
                 return;
             }
 

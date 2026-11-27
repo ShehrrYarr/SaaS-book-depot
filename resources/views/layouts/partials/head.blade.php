@@ -27,7 +27,20 @@
 <link rel="stylesheet" href="{{ asset('assets/css/bootstrap.min.css') }}" id="bootstrap-style">
 <link rel="stylesheet" href="{{ asset('assets/css/app.min.css') }}" id="app-style">
 <link rel="stylesheet" href="{{ asset('assets/css/custom.min.css') }}" id="custom-style">
-<style>[x-cloak] { display: none !important; }</style>
+<style>
+    [x-cloak] { display: none !important; }
+
+    /* Printing an app page (reports): only the page content, no sidebar, header or filters. */
+    @media print {
+        @page { size: A4; margin: 12mm; }
+        .app-header, .app-sidebar, .footer, #progress-scroll, .d-print-none { display: none !important; }
+        .app-wrapper { margin: 0 !important; padding: 0 !important; overflow: visible !important; min-height: 0 !important; }
+        body { background: #fff !important; }
+        .card { box-shadow: none !important; border: 1px solid #dee2e6 !important; break-inside: avoid; }
+        .table-responsive { overflow: visible !important; }
+        a { color: inherit !important; text-decoration: none !important; }
+    }
+</style>
 @livewireStyles
 
 {{-- Vendor libraries (ApexCharts is large, so it's loaded on demand by spa.js) --}}

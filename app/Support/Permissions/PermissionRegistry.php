@@ -75,8 +75,8 @@ final class PermissionRegistry
                 'label' => 'Reports',
                 'icon' => 'ri-bar-chart-2-line',
                 'permissions' => [
-                    'reports.view' => 'Sales, stock and movement reports',
-                    'reports.financial' => 'Profit, aging and stock valuation reports',
+                    'reports.view' => 'Sales, payment-method, stock movement and reorder reports',
+                    'reports.financial' => 'Profit & loss, aging and stock valuation (shows costs and profit)',
                 ],
             ],
             'admin' => [

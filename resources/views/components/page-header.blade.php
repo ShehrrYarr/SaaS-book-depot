@@ -13,7 +13,7 @@
     <div class="flex-grow-1">
         <h4 class="mb-1 fw-semibold">{{ $title }}</h4>
         @if (count($breadcrumbs))
-            <nav aria-label="Breadcrumb">
+            <nav aria-label="Breadcrumb" class="d-print-none">
                 <ol class="breadcrumb breadcrumb-arrow mb-0">
                     @foreach ($breadcrumbs as $label => $url)
                         @if ($url && ! $loop->last)
@@ -27,7 +27,7 @@
         @endif
     </div>
     @isset($actions)
-        <div class="d-flex my-xl-auto align-items-center flex-shrink-0 gap-2">
+        <div class="d-flex my-xl-auto align-items-center flex-shrink-0 gap-2 d-print-none">
             {{ $actions }}
         </div>
     @endisset

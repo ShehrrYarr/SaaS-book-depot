@@ -1,6 +1,6 @@
 {{--
     A customer's or supplier's account (App\Livewire\Concerns\WithLedger rows).
-    @include('livewire.shop.partials.party-ledger', ['ledger' => $ledger, 'supplier' => false])
+    @include('livewire.shop.partials.party-ledger', ['ledger' => $ledger, 'supplier' => false, 'statementUrl' => …])
 --}}
 @php
     $rows = $ledger['rows'];
@@ -20,6 +20,9 @@
             <button type="button" class="btn btn-link btn-sm text-decoration-none" wire:click="clearDates"
                     x-on:click="$el.closest('.card-header').querySelectorAll('[data-date-filter]').forEach(input => input.value = '')">All dates</button>
         @endif
+        @isset($statementUrl)
+            <a href="{{ $statementUrl }}" target="_blank" rel="noopener" class="btn btn-sm btn-light"><i class="ri-printer-line me-1"></i>Print statement</a>
+        @endisset
     </div>
     <div class="card-body p-0">
         <div class="table-responsive">

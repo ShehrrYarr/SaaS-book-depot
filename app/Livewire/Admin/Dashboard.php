@@ -5,6 +5,7 @@ namespace App\Livewire\Admin;
 use App\Enums\ShopStatus;
 use App\Models\Shop;
 use App\Models\User;
+use App\Services\Reports\PlatformActivity;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -14,7 +15,7 @@ use Livewire\Component;
 #[Title('Platform dashboard')]
 class Dashboard extends Component
 {
-    public function render(): View
+    public function render(PlatformActivity $activity): View
     {
         $today = today();
         $notSuspended = fn ($query) => $query->where('status', '!=', ShopStatus::Suspended);
@@ -42,6 +43,9 @@ class Dashboard extends Component
 
         return view('livewire.admin.dashboard', [
             'stats' => $stats,
+            'usage' => $activity->totals(),
+            'monthly' => $activity->monthly(),
+            'busiest' => $activity->busiestShops(),
             'growth' => [
                 'labels' => $months->map(fn ($month) => $month->format('M y'))->all(),
                 'data' => $months->map(fn ($month) => (int) ($perMonth[$month->format('Y-m')] ?? 0))->all(),

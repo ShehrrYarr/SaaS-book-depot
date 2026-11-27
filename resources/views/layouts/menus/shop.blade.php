@@ -211,6 +211,35 @@
         </li>
     @endcan
 
+    @canany(\App\Livewire\Shop\Reports\Index::PERMISSIONS)
+        <li class="menu-title" role="presentation">Reports</li>
+
+        <li class="slide">
+            <a href="{{ route('shop.reports.index') }}" class="side-menu__item" role="menuitem" wire:navigate data-active-exact>
+                <span class="side_menu_icon"><i class="ri-bar-chart-2-line"></i></span>
+                <span class="side-menu__label">All reports</span>
+            </a>
+        </li>
+
+        @can('reports.view')
+            <li class="slide">
+                <a href="{{ route('shop.reports.sales') }}" class="side-menu__item" role="menuitem" wire:navigate>
+                    <span class="side_menu_icon"><i class="ri-line-chart-line"></i></span>
+                    <span class="side-menu__label">Sales summary</span>
+                </a>
+            </li>
+        @endcan
+
+        @can('reports.financial')
+            <li class="slide">
+                <a href="{{ route('shop.reports.profit') }}" class="side-menu__item" role="menuitem" wire:navigate>
+                    <span class="side_menu_icon"><i class="ri-funds-line"></i></span>
+                    <span class="side-menu__label">Profit &amp; loss</span>
+                </a>
+            </li>
+        @endcan
+    @endcanany
+
     @canany(['users.manage', 'roles.manage', 'settings.manage'])
         <li class="menu-title" role="presentation">Administration</li>
 

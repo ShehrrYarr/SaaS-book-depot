@@ -6,6 +6,7 @@ use App\Enums\ShopStatus;
 use App\Models\AuditLog;
 use App\Models\Shop;
 use App\Models\User;
+use App\Services\Reports\PlatformActivity;
 use App\Services\Shops\ShopLogo;
 use App\Support\Audit;
 use App\Support\Tenancy\CurrentShop;
@@ -246,6 +247,7 @@ class Show extends Component
         return view('livewire.admin.shops.show', [
             'staff' => $staff,
             'activity' => AuditLog::query()->where('shop_id', $this->shop->id)->latest('id')->limit(12)->get(),
+            'usage' => app(PlatformActivity::class)->forShop($this->shop),
             'newCredentials' => session('new_admin_credentials'),
             'plans' => config('bookdepot.plans'),
         ])->title($this->shop->name);

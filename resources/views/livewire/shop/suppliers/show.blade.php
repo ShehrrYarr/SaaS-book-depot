@@ -59,7 +59,7 @@
         </div>
 
         <div class="col-xxl-9 col-xl-8">
-            @include('livewire.shop.partials.party-ledger', ['ledger' => $ledger, 'supplier' => true])
+            @include('livewire.shop.partials.party-ledger', ['ledger' => $ledger, 'supplier' => true, 'statementUrl' => route('shop.suppliers.statement', ['supplier' => $supplier, 'from' => $from ?: null, 'to' => $to ?: null])])
         </div>
     </div>
 

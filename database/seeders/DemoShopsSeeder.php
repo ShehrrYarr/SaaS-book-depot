@@ -8,6 +8,7 @@ use App\Services\Shops\CreateShop;
 use App\Support\Permissions\DefaultRoles;
 use App\Support\Tenancy\CurrentShop;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Carbon;
 
 /**
  * Fictional demo shops for development (local and testing only). Every demo
@@ -75,8 +76,15 @@ class DemoShopsSeeder extends Seeder
             });
 
             if ($demo['catalog'] ?? false) {
-                app(DemoCatalogSeeder::class)->seed($shop);
-                app(DemoAccountsSeeder::class)->seed($shop);
+                // Set up as it was about three months ago, then its trading since, then today's demo.
+                Carbon::setTestNow(now()->subDays(DemoHistorySeeder::DAYS + 5));
+                try {
+                    app(DemoCatalogSeeder::class)->seed($shop);
+                    app(DemoAccountsSeeder::class)->seed($shop);
+                } finally {
+                    Carbon::setTestNow();
+                }
+                app(DemoHistorySeeder::class)->seed($shop);
                 app(DemoSalesSeeder::class)->seed($shop);
             }
         }

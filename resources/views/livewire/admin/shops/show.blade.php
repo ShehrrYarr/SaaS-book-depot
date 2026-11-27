@@ -163,6 +163,38 @@
         </div>
 
         <div class="col-xl-4 vstack gap-4">
+            {{-- Usage (counts only: the shop's sales values stay with the shop) --}}
+            <div class="card mb-0">
+                <div class="card-header hstack">
+                    <h5 class="card-title mb-0 flex-grow-1">Usage</h5>
+                    <span class="text-muted fs-12">{{ $usage['last_sale'] ? 'Last sale '.$usage['last_sale']->diffForHumans() : 'No sales yet' }}</span>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3 text-center">
+                        <div class="col-4">
+                            <div class="fs-5 fw-semibold">{{ number_format($usage['invoices_month']) }}</div>
+                            <div class="text-muted fs-12">Invoices this month</div>
+                        </div>
+                        <div class="col-4">
+                            <div class="fs-5 fw-semibold">{{ number_format($usage['invoices_total']) }}</div>
+                            <div class="text-muted fs-12">Invoices in all</div>
+                        </div>
+                        <div class="col-4">
+                            <div class="fs-5 fw-semibold">{{ number_format($usage['open_shifts']) }}</div>
+                            <div class="text-muted fs-12">Shifts open now</div>
+                        </div>
+                        <div class="col-6">
+                            <div class="fs-5 fw-semibold">{{ number_format($usage['products']) }}</div>
+                            <div class="text-muted fs-12">Items in the catalog</div>
+                        </div>
+                        <div class="col-6">
+                            <div class="fs-5 fw-semibold">{{ number_format($usage['customers']) }}</div>
+                            <div class="text-muted fs-12">Customers and schools</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             {{-- Subscription --}}
             <div class="card mb-0">
                 <div class="card-header hstack">

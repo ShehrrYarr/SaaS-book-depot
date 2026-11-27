@@ -7,6 +7,7 @@ use App\Http\Controllers\Shop\LabelSheetController;
 use App\Http\Controllers\Shop\LeaveImpersonationController;
 use App\Http\Controllers\Shop\PrintController;
 use App\Http\Controllers\Shop\ShopLogoutController;
+use App\Http\Controllers\Shop\StatementController;
 use App\Http\Controllers\ShopLogoController;
 use App\Livewire\Admin;
 use App\Livewire\Auth\FindShop;
@@ -128,6 +129,7 @@ Route::prefix('shop/{shop}')->name('shop.')->middleware('shop')->group(function 
             Route::livewire('customers', Shop\Customers\Index::class)->name('customers.index');
             Route::livewire('customers/{customer}', Shop\Customers\Show::class)->whereNumber('customer')->name('customers.show');
             Route::livewire('schools', Shop\Customers\Index::class)->name('schools.index');
+            Route::get('customers/{customer}/statement', [StatementController::class, 'customer'])->whereNumber('customer')->name('customers.statement');
         });
 
         // Payments to and from customers or suppliers; each page checks the
@@ -140,6 +142,7 @@ Route::prefix('shop/{shop}')->name('shop.')->middleware('shop')->group(function 
         Route::middleware('can:suppliers.manage')->group(function () {
             Route::livewire('suppliers', Shop\Suppliers\Index::class)->name('suppliers.index');
             Route::livewire('suppliers/{supplier}', Shop\Suppliers\Show::class)->whereNumber('supplier')->name('suppliers.show');
+            Route::get('suppliers/{supplier}/statement', [StatementController::class, 'supplier'])->whereNumber('supplier')->name('suppliers.statement');
             Route::livewire('purchases', Shop\Purchases\Index::class)->name('purchases.index');
             Route::livewire('purchases/create', Shop\Purchases\Create::class)->name('purchases.create');
             Route::livewire('purchases/{bill}', Shop\Purchases\Show::class)->whereNumber('bill')->name('purchases.show');
@@ -155,6 +158,22 @@ Route::prefix('shop/{shop}')->name('shop.')->middleware('shop')->group(function 
             Route::livewire('transfers', Shop\Transfers\Index::class)->name('transfers.index');
             Route::livewire('expenses', Shop\Expenses\Index::class)->name('expenses.index');
         });
+
+        // Reports. The hub lists what the user may open; each report checks its own permission.
+        Route::livewire('reports', Shop\Reports\Index::class)->name('reports.index');
+        Route::middleware('can:reports.view')->group(function () {
+            Route::livewire('reports/sales', Shop\Reports\Sales::class)->name('reports.sales');
+            Route::livewire('reports/items', Shop\Reports\Items::class)->name('reports.items');
+            Route::livewire('reports/payments', Shop\Reports\Payments::class)->name('reports.payments');
+            Route::livewire('reports/stock-movement', Shop\Reports\Movement::class)->name('reports.movement');
+            Route::livewire('reports/reorder', Shop\Reports\Reorder::class)->name('reports.reorder');
+        });
+        Route::middleware('can:reports.financial')->group(function () {
+            Route::livewire('reports/profit-and-loss', Shop\Reports\ProfitLoss::class)->name('reports.profit');
+            Route::livewire('reports/aging/{kind}', Shop\Reports\Aging::class)->whereIn('kind', ['receivable', 'payable'])->name('reports.aging');
+            Route::livewire('reports/stock-valuation', Shop\Reports\Valuation::class)->name('reports.valuation');
+        });
+        Route::livewire('reports/cash-and-bank', Shop\Reports\CashBank::class)->middleware('can:accounts.view')->name('reports.cash');
 
         Route::livewire('staff', Shop\Staff\Index::class)->middleware('can:users.manage')->name('staff.index');
 

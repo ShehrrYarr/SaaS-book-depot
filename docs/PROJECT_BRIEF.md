@@ -3,7 +3,7 @@
 A multi-tenant SaaS for Pakistani book depots and school suppliers. It covers a per-shop POS, inventory, school orders, ledgers and reports. It's built on Laravel 12 and the Herozi template, and pages switch without full reloads (Livewire `wire:navigate`).
 
 - **Agreed:** 2026-11-26, from the original build specification plus a 7-round Q&A.
-- **Status:** Phase 4 (POS & documents) finished 2026-11-27. Next step is Phase 5 (dashboards & reports).
+- **Status:** Phase 5 (dashboards & reports) finished 2026-11-27. Next step is Phase 6 (hardening & handover).
 - **Precedence:** this file is the source of truth. Where it differs from the original spec, this file wins.
 
 ---
@@ -168,6 +168,22 @@ Chosen while building Phase 4:
 59. **WhatsApp sharing:** a wa.me link with a message and a signed link to the A4 invoice (it doesn't expire). Pakistani mobile numbers are converted to 92…; for a landline or the Walk-in Customer, WhatsApp asks whom to send it to.
 60. **Urdu on prints:** printed in Noto Nastaliq Urdu when it's installed on the till computer, or once the font file is added at `public/assets/fonts/NotoNastaliqUrdu-Regular.ttf`; otherwise in the system's own Urdu font.
 
+Chosen while building Phase 5:
+
+61. **Who sees which report:** *Sales, payment-method, stock movement and reorder reports* (`reports.view`) opens the sales summary, sales by item (without cost), payment methods, stock movement and low stock & reorder. *Profit & loss, aging and stock valuation* (`reports.financial`) adds those three plus cost, profit and margin wherever they appear; it shows costs even without *See cost prices*. *View Cash in Hand…* (`accounts.view`) opens the cash & bank summary. The Reports menu appears with any of the three.
+62. **Periods:** today, yesterday, this week (Monday first), last 7 days, this month (the default), last month, last 30 days, this year, this or last financial year (1 July–30 June), or chosen dates. Up to 62 days are shown day by day, longer ranges by month. "On the days before" comparisons use the same number of days just before.
+63. **What counts, and when:** sales on their invoice date, customer returns on the day they came back; voided sales, returns and payments never count. The cash & bank summary follows the account ledgers exactly, so a voided document shows twice (as recorded, and reversed on the day of the void). Stock movement counts on the day it was recorded.
+64. **Profit:** revenue is sales without GST after every discount, less returns. Cost of goods is each item's weighted-average cost when sold (returned goods come back at that cost). Profit & loss then takes off expenses and settlement discounts given, adds discounts received from suppliers, and adds or takes off stock adjustments and write-offs at cost. Purchases aren't an expense (they become cost when sold), and GST is shown apart, not as income.
+65. **Aging:** worked out from each customer's, school's or supplier's ledger as of any date. Payments, returns and other credits settle the oldest charges first; what's left is aged from the day it was charged (0–30, 31–60, 61–90, over 90 days). A voided document is left out altogether, and anyone paid in advance isn't listed.
+66. **Stock valuation** is as of now (no past dates): stock × weighted-average cost, and stock × the base unit's Retail price. Archived items still in stock count; stock below zero is listed but valued at nothing.
+67. **Low stock & reorder:** active stock-tracked items at or below their alert level or out of stock, with the last 30 days' sales (less returns), how many days the stock lasts at that rate, and the last supplier and date (and cost, with *See cost prices*). It suggests no order quantity.
+68. **Payment methods:** how the period's sales were paid (cash after change, card, bank transfer, on account, goods returned in exchanges), plus money received on account and refunds, by method and by account. Supplier payments, expenses and transfers are in the cash & bank summary instead.
+69. **Exports and printing:** every report downloads as an Excel file with the same figures (amounts as numbers, so they can be totalled) and prints from the browser without the menu and filters. There's no PDF download.
+70. **Statements:** customers, schools and suppliers have a printable A4 statement of account (balance brought forward, each entry with a running balance, balance at the end) for the dates chosen on their account page.
+71. **Dashboard:** shop-wide sales, the 30-day chart, the payment mix and best sellers need *See every cashier's sales* or the sales reports; anyone else on the till sees only their own sales today. Gross profit and stock value need the financial reports. Sales figures there are after returns, GST included.
+72. **Super Admin** sees how much each shop uses the system (invoices today and this month, shops selling, last sale, catalog and customer counts), never shops' rupee figures.
+73. **Demo data:** a fresh `migrate:fresh --seed` sets Al-Noor up as of about three months ago and adds its trading since (`DemoHistorySeeder`), then today's Phase 4 demo.
+
 ---
 
 ## 4. Technical approach
@@ -228,6 +244,15 @@ Chosen while building Phase 4:
   - A new kind of document gets its prefix in `DocumentNumbers::PREFIXES` and its name in `LABELS` (the settings page lists them).
   - Alpine components that call Livewire from their own modals keep references to their root element and component (Alpine resolves `$root` and `$wire` from the element that ran the action, which a closed modal no longer has). `$wire` isn't ready during `init()`.
   - On this Windows machine, Git Bash's `timeout` is Windows' own command: it doesn't run what follows it.
+- **Phase 5 rules every later module follows:**
+  - Report figures are worked out only in `App\Services\Reports\*` (`SalesReport`, `ItemSalesReport`, `PaymentsReport`, `ProfitAndLoss`, `AgingReport`, `StockReports`, `CashBankReport`, `PlatformActivity`). Pages, the dashboard and Excel exports all call them, so a figure has one definition.
+  - Report pages use the `WithReportPeriod` trait and the `reports.partials.period` view (`App\Support\Reports\Period`), and an `export()` action returning `Spreadsheet::download()`. Amounts go in through `Spreadsheet::number()`; a heading key ending in `:money` or `:qty` formats that column.
+  - A Livewire page's public properties reach its view under their own names and win over view data, so never pass view data named like a property (the reports pass the period as `$range`).
+  - A chart whose data changes with the page's filters gets a `wire:key` made from its data, so Livewire replaces it and the chart is drawn again.
+  - App pages print with the browser: controls get `d-print-none`; a line meant only for paper gets `d-none d-print-block`.
+  - Views can use `Decimal::…` directly (aliased in `config/app.php`).
+  - Platform figures use `CurrentShop::bypass()` and count shops' documents, never sum their money.
+  - Seeders that build history move the clock with `Carbon::setTestNow()` for each event, and work out "today" once before they start.
 - **Packages:** `livewire/livewire` 4.4 and `spatie/laravel-permission` 6.25 (teams = shops); `picqer/php-barcode-generator` 3.3 (label barcodes as SVG) and `openspout/openspout` 4.28 (Excel/CSV import and the template; lighter than `maatwebsite/excel`). The audit trail (`audit_logs` table) and impersonation are small in-house pieces instead of `spatie/laravel-activitylog` and `lab404/laravel-impersonate`, since the needs are narrow.
 
 ---

@@ -123,4 +123,18 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Class Aliases
+    |--------------------------------------------------------------------------
+    |
+    | Laravel's usual aliases, plus BookDepot's exact-decimal helper so views
+    | can write Decimal::isZero(...) for money and quantities.
+    |
+    */
+
+    'aliases' => Illuminate\Support\Facades\Facade::defaultAliases()->merge([
+        'Decimal' => App\Support\Decimal::class,
+    ])->toArray(),
+
 ];
