@@ -45,5 +45,6 @@
 </script>
 <script src="{{ asset('assets/js/bookdepot/spa.js') }}"></script>
 <script src="{{ asset('assets/js/bookdepot/alpine-components.js') }}"></script>
+<script src="{{ asset('assets/js/bookdepot/pos.js') }}"></script>
 
 @stack('head')

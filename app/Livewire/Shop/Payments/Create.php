@@ -7,6 +7,7 @@ use App\Models\Account;
 use App\Models\Customer;
 use App\Models\Payment;
 use App\Models\PurchaseBill;
+use App\Models\SalesOrder;
 use App\Models\Supplier;
 use App\Services\Money\RecordPayment;
 use App\Support\DateInput;
@@ -27,7 +28,8 @@ use Livewire\Component;
  * paying back a customer's advance also needs accounts.manage.
  *
  * Query string: ?customer= or ?supplier= picks the party, ?bill= links a
- * supplier payment to a purchase bill, ?refund=1 starts as a refund.
+ * supplier payment to a purchase bill, ?order= marks a customer payment as
+ * an advance against a sales order, ?refund=1 starts as a refund.
  */
 #[Layout('layouts::app', ['area' => 'shop'])]
 class Create extends Component
@@ -56,6 +58,9 @@ class Create extends Component
     #[Locked]
     public ?int $billId = null;
 
+    #[Locked]
+    public ?int $orderId = null;
+
     public function mount(string $kind): void
     {
         $this->kind = $kind;
@@ -74,6 +79,14 @@ class Create extends Component
             if ($bill) {
                 $this->billId = $bill->id;
                 $this->partyId = (string) $bill->supplier_id;
+            }
+        }
+
+        if (! $this->isSupplier() && ($orderId = (int) request()->query('order'))) {
+            $order = SalesOrder::query()->find($orderId);
+            if ($order && ! $order->isClosed()) {
+                $this->orderId = $order->id;
+                $this->partyId = (string) $order->customer_id;
             }
         }
 
@@ -96,6 +109,7 @@ class Create extends Component
     public function updatedPartyId(): void
     {
         $this->billId = null;
+        $this->orderId = null;
         $this->suggestAmount();
     }
 
@@ -186,6 +200,7 @@ class Create extends Component
         $party = $this->party() ?? throw ValidationException::withMessages(['partyId' => 'Choose someone from the list.']);
         $option = $this->paymentOptions()->firstWhere('key', $this->paidVia);
         $bill = $this->billId ? PurchaseBill::query()->notVoided()->where('supplier_id', $party->id)->find($this->billId) : null;
+        $order = $this->orderId && ! $this->refund ? SalesOrder::query()->where('customer_id', $party->id)->find($this->orderId) : null;
 
         try {
             $payment = $recorder->handle(
@@ -198,7 +213,7 @@ class Create extends Component
                 $this->refund ? '0' : ($this->discount === '' ? '0' : $this->discount),
                 $this->referenceNo,
                 $this->note,
-                $bill,
+                $bill ?? $order,
             );
         } catch (InvalidArgumentException $e) {
             throw ValidationException::withMessages(['amount' => $e->getMessage()]);
@@ -227,6 +242,7 @@ class Create extends Component
             'party' => $party,
             'options' => $this->paymentOptions(),
             'bill' => $this->billId ? PurchaseBill::query()->find($this->billId) : null,
+            'order' => $this->orderId ? SalesOrder::query()->find($this->orderId) : null,
             'balanceAfter' => $after,
             'isSupplier' => $this->isSupplier(),
             'canRefund' => $this->canRefund(),

@@ -6,6 +6,9 @@ use App\Models\Account;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\Sale;
+use App\Models\SalesOrder;
+use App\Models\Shift;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Support\Decimal;
@@ -17,7 +20,7 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-/** The shop's home screen. Sales figures and charts arrive with the POS and the Phase 5 dashboard. */
+/** The shop's home screen: today's selling, money and stock at a glance. Charts arrive with Phase 5's dashboard. */
 #[Layout('layouts::app', ['area' => 'shop'])]
 #[Title('Dashboard')]
 class Dashboard extends Component
@@ -35,7 +38,27 @@ class Dashboard extends Component
             'role' => $user->primaryRole(),
             'stock' => $user->can('products.view') ? $this->stockFigures($shop->lowStockThreshold()) : null,
             'money' => $this->moneyFigures($user),
+            'selling' => $this->sellingFigures($user),
         ]);
+    }
+
+    /** @return array{today: string, count: int, mine: bool, shift: ?Shift, orders: ?int}|null today's sales (the user's own unless they see all) */
+    private function sellingFigures(User $user): ?array
+    {
+        if (! $user->canAny(['pos.access', 'sales.view-all'])) {
+            return null;
+        }
+
+        $mine = ! $user->can('sales.view-all');
+        $today = Sale::query()->notVoided()->whereDate('sale_date', today())->when($mine, fn ($q) => $q->where('user_id', $user->id));
+
+        return [
+            'today' => (string) (clone $today)->sum('total'),
+            'count' => (clone $today)->count(),
+            'mine' => $mine,
+            'shift' => $user->can('pos.access') ? Shift::openFor($user) : null,
+            'orders' => $user->can('orders.manage') ? SalesOrder::query()->whereIn('status', ['open', 'partial'])->count() : null,
+        ];
     }
 
     /** @return array{cash?: string, bank?: string, receivable?: string, payable?: string} only what the user may see */

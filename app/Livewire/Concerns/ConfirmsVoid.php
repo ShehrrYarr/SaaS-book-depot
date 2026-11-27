@@ -6,6 +6,8 @@ use App\Models\Expense;
 use App\Models\Payment;
 use App\Models\PurchaseBill;
 use App\Models\PurchaseReturn;
+use App\Models\Sale;
+use App\Models\SaleReturn;
 use App\Models\Transfer;
 use App\Services\Inventory\InsufficientStock;
 use App\Services\Money\VoidDocument;
@@ -27,7 +29,7 @@ trait ConfirmsVoid
     public bool $voidPayments = true;
 
     /** The document to void (on list pages, look it up by $voidingId). */
-    abstract protected function voidable(): Payment|Transfer|Expense|PurchaseBill|PurchaseReturn;
+    abstract protected function voidable(): Payment|Transfer|Expense|PurchaseBill|PurchaseReturn|Sale|SaleReturn;
 
     abstract protected function voidPermission(): string;
 

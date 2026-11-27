@@ -3,7 +3,7 @@
 A multi-tenant SaaS for Pakistani book depots and school suppliers. It covers a per-shop POS, inventory, school orders, ledgers and reports. It's built on Laravel 12 and the Herozi template, and pages switch without full reloads (Livewire `wire:navigate`).
 
 - **Agreed:** 2026-11-26, from the original build specification plus a 7-round Q&A.
-- **Status:** Phase 3 (parties, accounts & purchasing) finished 2026-11-27. Next step is Phase 4 (POS & documents).
+- **Status:** Phase 4 (POS & documents) finished 2026-11-27. Next step is Phase 5 (dashboards & reports).
 - **Precedence:** this file is the source of truth. Where it differs from the original spec, this file wins.
 
 ---
@@ -150,6 +150,24 @@ Chosen while building Phase 3:
 44. **Dates** on money documents are dd/mm/yyyy, may be backdated but never in the future. Ledgers sort by date, then by entry order, and show running balances worked out from the whole ledger.
 45. **Customers and schools share one list**; the Schools menu item opens it filtered. New schools start on School prices.
 
+Chosen while building Phase 4:
+
+46. **What a sale puts on the customer's account:** only the part left unpaid. Money taken at the till goes straight into its accounts as part of the sale (no separate RCT- receipt). A named customer's invoices are listed on Sales, filtered by customer.
+47. **Paying at the till:** any mix of cash, bank transfer and card (per active account). Cash beyond the bill is change; Complete with nothing entered takes the whole amount in cash; "On account" has to be chosen. Credit needs *Sell on credit* unless the customer's advance already covers it, and the Walk-in Customer can never buy on credit.
+48. **GST:** a rate per product, or one rate for the whole sale, quotation or order. Added on top by default; Shop settings can switch to prices that include GST. The bill discount is shared over the lines by value before tax. Every sale line keeps its revenue without tax (after all discounts) and its average cost when sold, for Phase 5's profit report.
+49. **Discounts and price changes at the till:** per line (an amount or a %) and on the whole bill. All discounts together, as a % of the bill before discounts, are checked against the role's limit (Cashier 10%). Changing a price needs *Change item prices*. Both are recorded in the activity log.
+50. **Admin PIN override:** staff whose role allows a till action set a 4–8 digit PIN on My account (PINs must differ within a shop). When a cart needs more than the cashier's role allows, the till asks for a PIN; the approval covers that one sale for 5 minutes and is logged. Wrong PINs are limited to 5 a minute.
+51. **Shifts:** one open shift per cashier, opened with a float. The cash expected at the close is the float plus every Cash in Hand movement the cashier made during the shift (cash sales after change, payments received, refunds, cash expenses, voids). The count and any over/short are recorded with the shift, not posted to the account.
+52. **Returns and exchanges** happen at the till. Against an invoice (scan the receipt's barcode or type its number), each line is limited to what's left of it and refunded at what was actually paid (after discounts, tax included); the last pieces of a line settle it to the paisa. Without a receipt, items are scanned and refunded at today's price. Refunds go out in cash or by bank transfer (never to a card), or come off the customer's account. An exchange is one transaction: the returned goods' value goes towards the new items and only the difference is paid or refunded. Returned items go back into stock at what they cost when sold.
+53. **Voiding sales** needs *Void completed sales*. A sale with returns can't be voided (void the returns first). Voiding an exchange sale voids the return taken in with it; that return can't be voided on its own. A voided delivery goes back onto its order.
+54. **Held carts** are shared by every till in the shop; resuming one removes it from the list. A cart with returns can't be held.
+55. **The till's cart** is kept in the browser tab (it survives a refresh) and checked again at checkout: if a price changed since the item was added, the sale is refused and the cart shows the new price.
+56. **Quotations (QT-)** are for a named customer or school, can be edited while open, and carry a valid-until date (shown as expired afterwards, but still usable). "Make it an order" copies the lines and prices.
+57. **Sales orders (SO-)** keep the agreed price and discount % per line and can be edited until fully delivered, but no line can drop below what's been delivered. Each delivery is an invoice at the order's prices, optionally paid on delivery; the rest goes on the customer's account, where advances (payments that mention the order) already sit. Cancelling closes the rest. Orders don't reserve stock.
+58. **Printing:** an 80 mm (or 58 mm) thermal receipt and an A4 invoice, printed from the browser. A setting chooses what the till prints after a sale and whether it prints straight away (with Chrome's kiosk printing there's no dialog). Receipts carry the invoice number as a barcode, for returns. Account customers' documents show their balance before and after. Print & invoice settings cover the header line, footers, logos, NTN/STRN and document prefixes (the count carries on when a prefix changes).
+59. **WhatsApp sharing:** a wa.me link with a message and a signed link to the A4 invoice (it doesn't expire). Pakistani mobile numbers are converted to 92…; for a landline or the Walk-in Customer, WhatsApp asks whom to send it to.
+60. **Urdu on prints:** printed in Noto Nastaliq Urdu when it's installed on the till computer, or once the font file is added at `public/assets/fonts/NotoNastaliqUrdu-Regular.ttf`; otherwise in the system's own Urdu font.
+
 ---
 
 ## 4. Technical approach
@@ -201,6 +219,15 @@ Chosen while building Phase 3:
   - Outgoing stock with a known cost (returns to suppliers, voided purchases) uses `StockChange(atCost: true)`, which removes it at that cost and adjusts the average of what remains.
   - Forms use `<x-form.date>` and `App\Support\DateInput` (dd/mm/yyyy, no future dates); ledger pages use the `WithLedger` trait; history rows link documents with `DocumentLinks` (permission-aware).
   - Forms where barcodes are scanned stop Enter from submitting the form (scanners send Enter after each code).
+- **Phase 4 rules every later module follows:**
+  - Sales are recorded only through `App\Services\Sales\RecordSale` (the till's `Checkout`, and deliveries against orders) and customer returns only through `RecordSaleReturn`. Totals for sales, quotations and orders come from `SaleMath`; the till's `PosMath` (`resources/assets/js/bookdepot/pos.js`) repeats it step for step in whole paisa, so change both together (they were checked against each other on 3,000 random carts).
+  - Sale lines keep `net_amount` (revenue without tax, after every discount), `tax_amount` and `unit_cost` (average cost per base unit when sold); return lines keep the same. Phase 5's profit is revenue less base quantity × unit cost, net of returns.
+  - Lock order: invoice or order lines (returned or delivered quantities) → stock → parties → accounts. An exchange locks every item involved first, in id order.
+  - Only the unpaid part of a sale goes on the customer's account; till payments are `sale_payments` posted to accounts as type Sale. A shift's expected cash comes from the Cash in Hand ledger (the cashier's rows during the shift).
+  - Printed documents are built as a `PrintableDocument` (`fromSale`, `fromSaleReturn`, `fromQuotation`, `fromSalesOrder`) and rendered with `printing.receipt` or `printing.a4`; `PrintSettings::for($shop)` supplies defaults for anything not set.
+  - A new kind of document gets its prefix in `DocumentNumbers::PREFIXES` and its name in `LABELS` (the settings page lists them).
+  - Alpine components that call Livewire from their own modals keep references to their root element and component (Alpine resolves `$root` and `$wire` from the element that ran the action, which a closed modal no longer has). `$wire` isn't ready during `init()`.
+  - On this Windows machine, Git Bash's `timeout` is Windows' own command: it doesn't run what follows it.
 - **Packages:** `livewire/livewire` 4.4 and `spatie/laravel-permission` 6.25 (teams = shops); `picqer/php-barcode-generator` 3.3 (label barcodes as SVG) and `openspout/openspout` 4.28 (Excel/CSV import and the template; lighter than `maatwebsite/excel`). The audit trail (`audit_logs` table) and impersonation are small in-house pieces instead of `spatie/laravel-activitylog` and `lab404/laravel-impersonate`, since the needs are narrow.
 
 ---
@@ -221,6 +248,7 @@ Each phase ends with something you can click through and test, plus a git commit
 ---
 
 ## 6. Still open
+- **Urdu print font:** bundle the Noto Nastaliq Urdu font file (SIL Open Font License) at `public/assets/fonts/NotoNastaliqUrdu-Regular.ttf`, or rely on each till computer having an Urdu font.
 - **Platform name and main domain**, used for page titles, login pages and a "Powered by …" line on receipts. The working name until then is "BookDepot".
 - **Platform logo.** A text logo is used until then.
 - **Seed data** uses fictional shops, schools and publishers unless you want specific names.

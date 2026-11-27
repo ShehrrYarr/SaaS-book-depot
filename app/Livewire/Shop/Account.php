@@ -3,6 +3,7 @@
 namespace App\Livewire\Shop;
 
 use App\Models\User;
+use App\Services\Sales\PinApprovals;
 use App\Support\Audit;
 use App\Support\Impersonation;
 use Illuminate\Contracts\View\View;
@@ -13,7 +14,10 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-/** The signed-in staff member's own profile and password. */
+/**
+ * The signed-in staff member's own profile, password and approval PIN (the
+ * PIN lets them approve, at a till, what a cashier's role doesn't allow).
+ */
 #[Layout('layouts::app', ['area' => 'shop'])]
 #[Title('My account')]
 class Account extends Component
@@ -27,6 +31,10 @@ class Account extends Component
     public string $password = '';
 
     public string $password_confirmation = '';
+
+    public string $pin = '';
+
+    public string $pin_confirmation = '';
 
     public function mount(): void
     {
@@ -74,6 +82,40 @@ class Account extends Component
         $this->dispatch('toast', message: 'Password changed. Other devices will need to sign in again.');
     }
 
+    public function savePin(PinApprovals $pins): void
+    {
+        if (Impersonation::active()) {
+            $this->dispatch('toast', message: 'PINs can’t be changed during a support session.', type: 'error');
+
+            return;
+        }
+
+        $this->validate([
+            'pin' => ['required', 'digits_between:'.PinApprovals::MIN_LENGTH.','.PinApprovals::MAX_LENGTH, 'confirmed'],
+        ], ['pin.digits_between' => 'Use '.PinApprovals::MIN_LENGTH.' to '.PinApprovals::MAX_LENGTH.' digits.'], ['pin' => 'PIN']);
+
+        $user = $this->user();
+        if ($pins->takenByAnother($this->pin, $user)) {
+            $this->addError('pin', 'Choose a different PIN.');
+
+            return;
+        }
+
+        $user->forceFill(['pin' => $this->pin])->save();
+        Audit::record('account.pin_set', "{$user->name} set their approval PIN", $user);
+
+        $this->reset('pin', 'pin_confirmation');
+        $this->dispatch('toast', message: 'PIN saved.');
+    }
+
+    public function removePin(): void
+    {
+        $user = $this->user();
+        $user->forceFill(['pin' => null])->save();
+        Audit::record('account.pin_removed', "{$user->name} removed their approval PIN", $user);
+        $this->dispatch('toast', message: 'PIN removed.');
+    }
+
     private function user(): User
     {
         return Auth::guard('web')->user();
@@ -81,9 +123,13 @@ class Account extends Component
 
     public function render(): View
     {
+        $user = $this->user();
+
         return view('livewire.shop.account', [
-            'user' => $this->user(),
+            'user' => $user,
             'supportSession' => Impersonation::active(),
+            'hasPin' => $user->pin !== null,
+            'canApprove' => $user->canAny(['pos.override-price', 'pos.discount', 'pos.credit-sale', 'sales.returns']),
         ]);
     }
 }

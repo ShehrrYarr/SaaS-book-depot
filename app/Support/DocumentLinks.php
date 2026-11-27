@@ -6,6 +6,11 @@ use App\Models\Expense;
 use App\Models\Payment;
 use App\Models\PurchaseBill;
 use App\Models\PurchaseReturn;
+use App\Models\Quotation;
+use App\Models\Sale;
+use App\Models\SaleReturn;
+use App\Models\SalesOrder;
+use App\Models\Shift;
 use App\Models\StockAdjustment;
 use App\Models\Transfer;
 use Illuminate\Database\Eloquent\Model;
@@ -32,6 +37,11 @@ final class DocumentLinks
             $document instanceof Transfer => $user->can('accounts.view') ? route('shop.transfers.index', ['q' => $document->number]) : null,
             $document instanceof Expense => $user->can('accounts.view') ? route('shop.expenses.index', ['q' => $document->number]) : null,
             $document instanceof StockAdjustment => $user->can('stock.adjust') ? route('shop.adjustments.show', $document) : null,
+            $document instanceof Sale => $document->isVisibleTo($user) ? route('shop.sales.show', $document) : null,
+            $document instanceof SaleReturn => $document->isVisibleTo($user) ? route('shop.sale-returns.show', $document) : null,
+            $document instanceof SalesOrder => $user->can('orders.manage') ? route('shop.orders.show', $document) : null,
+            $document instanceof Quotation => $user->can('orders.manage') ? route('shop.quotations.show', $document) : null,
+            $document instanceof Shift => ($user->id === $document->user_id || $user->can('shifts.manage')) ? route('shop.shifts.show', $document) : null,
             default => null,
         };
     }

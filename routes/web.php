@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\StartImpersonationController;
 use App\Http\Controllers\Shop\ImportTemplateController;
 use App\Http\Controllers\Shop\LabelSheetController;
 use App\Http\Controllers\Shop\LeaveImpersonationController;
+use App\Http\Controllers\Shop\PrintController;
 use App\Http\Controllers\Shop\ShopLogoutController;
 use App\Http\Controllers\ShopLogoController;
 use App\Livewire\Admin;
@@ -52,12 +53,44 @@ Route::prefix('admin')->name('admin.')->group(function () {
 Route::prefix('shop/{shop}')->name('shop.')->middleware('shop')->group(function () {
     Route::livewire('login', Shop\Auth\Login::class)->name('login');
 
+    // A customer's copy of an invoice, from the signed link sent by WhatsApp (no sign-in).
+    Route::get('invoice/{sale}', [PrintController::class, 'publicInvoice'])->middleware('signed')->whereNumber('sale')->name('public.invoice');
+
     Route::middleware(['auth:web', 'shop.member'])->group(function () {
         Route::post('logout', ShopLogoutController::class)->name('logout');
         Route::post('support/leave', LeaveImpersonationController::class)->name('impersonation.leave');
 
         Route::livewire('/', Shop\Dashboard::class)->name('dashboard');
         Route::livewire('account', Shop\Account::class)->name('account');
+
+        // Selling: the till, shifts, sales and customer returns. Pages showing
+        // documents check who may see them (own sales, or sales.view-all).
+        Route::livewire('pos', Shop\Pos\Terminal::class)->middleware('can:pos.access')->name('pos');
+        Route::livewire('shifts', Shop\Shifts\Index::class)->name('shifts.index');
+        Route::livewire('shifts/{shift}', Shop\Shifts\Show::class)->whereNumber('shift')->name('shifts.show');
+        Route::livewire('sales', Shop\Sales\Index::class)->name('sales.index');
+        Route::livewire('sales/{sale}', Shop\Sales\Show::class)->whereNumber('sale')->name('sales.show');
+        Route::get('sales/{sale}/receipt', [PrintController::class, 'sale'])->whereNumber('sale')->name('sales.receipt');
+        Route::get('sales/{sale}/invoice', [PrintController::class, 'saleInvoice'])->whereNumber('sale')->name('sales.invoice');
+        Route::livewire('sale-returns', Shop\SaleReturns\Index::class)->name('sale-returns.index');
+        Route::livewire('sale-returns/{saleReturn}', Shop\SaleReturns\Show::class)->whereNumber('saleReturn')->name('sale-returns.show');
+        Route::get('sale-returns/{saleReturn}/receipt', [PrintController::class, 'saleReturn'])->whereNumber('saleReturn')->name('sale-returns.receipt');
+        Route::get('sale-returns/{saleReturn}/a4', [PrintController::class, 'saleReturnA4'])->whereNumber('saleReturn')->name('sale-returns.a4');
+
+        // Quotations and sales orders (school documents)
+        Route::middleware('can:orders.manage')->group(function () {
+            Route::livewire('quotations', Shop\Quotations\Index::class)->name('quotations.index');
+            Route::livewire('quotations/create', Shop\Quotations\Form::class)->name('quotations.create');
+            Route::livewire('quotations/{quotation}', Shop\Quotations\Show::class)->whereNumber('quotation')->name('quotations.show');
+            Route::livewire('quotations/{quotation}/edit', Shop\Quotations\Form::class)->whereNumber('quotation')->name('quotations.edit');
+            Route::get('quotations/{quotation}/print', [PrintController::class, 'quotation'])->whereNumber('quotation')->name('quotations.print');
+            Route::livewire('orders', Shop\Orders\Index::class)->name('orders.index');
+            Route::livewire('orders/create', Shop\Orders\Form::class)->name('orders.create');
+            Route::livewire('orders/{order}', Shop\Orders\Show::class)->whereNumber('order')->name('orders.show');
+            Route::livewire('orders/{order}/edit', Shop\Orders\Form::class)->whereNumber('order')->name('orders.edit');
+            Route::livewire('orders/{order}/deliver', Shop\Orders\Deliver::class)->whereNumber('order')->name('orders.deliver');
+            Route::get('orders/{order}/print', [PrintController::class, 'order'])->whereNumber('order')->name('orders.print');
+        });
 
         // Catalog and stock
         Route::middleware('can:products.view')->group(function () {
@@ -132,5 +165,6 @@ Route::prefix('shop/{shop}')->name('shop.')->middleware('shop')->group(function 
         });
 
         Route::livewire('settings', Shop\Settings::class)->middleware('can:settings.manage')->name('settings');
+        Route::livewire('settings/printing', Shop\PrintSettings::class)->middleware('can:settings.manage')->name('settings.printing');
     });
 });

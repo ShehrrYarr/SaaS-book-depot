@@ -21,6 +21,26 @@
         </div>
     </div>
 
+    @if ($selling)
+        <div class="row g-4">
+            <div class="col-sm-6 col-xl-3">
+                <x-stat-card :label="$selling['mine'] ? 'Your sales today' : 'Sales today'" :value="money($selling['today'])" icon="ri-shopping-bag-3-line" color="primary"
+                             :hint="number_format($selling['count']).' '.Str::plural('invoice', $selling['count'])" :href="route('shop.sales.index', ['from' => today()->format('d/m/Y')])" />
+            </div>
+            @can('pos.access')
+                <div class="col-sm-6 col-xl-3">
+                    <x-stat-card label="Your shift" :value="$selling['shift'] ? $selling['shift']->title().' open' : 'Not open'" icon="ri-safe-2-line" :color="$selling['shift'] ? 'success' : 'secondary'"
+                                 :hint="$selling['shift'] ? 'Since '.$selling['shift']->opened_at->format('g:i a') : 'Open the till to start'" :href="route('shop.pos')" />
+                </div>
+            @endcan
+            @if ($selling['orders'] !== null)
+                <div class="col-sm-6 col-xl-3">
+                    <x-stat-card label="School orders to deliver" :value="number_format($selling['orders'])" icon="ri-file-list-2-line" color="info" hint="Sales orders" :href="route('shop.orders.index')" />
+                </div>
+            @endif
+        </div>
+    @endif
+
     @if ($money)
         <div class="row g-4">
             @isset($money['cash'])

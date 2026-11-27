@@ -8,8 +8,8 @@ use InvalidArgumentException;
 /**
  * Document numbers per shop: one continuous, gap-free sequence per kind of
  * document (see Sequence). Prefixes are the defaults below; a shop's
- * settings can override them (numbering.<kind>), which Phase 4's Print &
- * Invoice Settings page exposes.
+ * settings can override them (numbering.<kind>), set on the Print & invoice
+ * settings page. A new prefix applies from the next number; the count goes on.
  */
 final class DocumentNumbers
 {
@@ -21,6 +21,25 @@ final class DocumentNumbers
         'payment' => 'PAY-',
         'transfer' => 'TRF-',
         'expense' => 'EXP-',
+        'sale' => 'INV-',
+        'sale_return' => 'SR-',
+        'quotation' => 'QT-',
+        'sales_order' => 'SO-',
+    ];
+
+    /** Names for the numbering settings, in the order shown. */
+    public const LABELS = [
+        'sale' => 'Sales invoices',
+        'sale_return' => 'Customer returns',
+        'quotation' => 'Quotations',
+        'sales_order' => 'Sales orders',
+        'receipt' => 'Payments received',
+        'payment' => 'Payments made',
+        'purchase_bill' => 'Purchase bills',
+        'purchase_return' => 'Returns to suppliers',
+        'stock_adjustment' => 'Stock adjustments',
+        'transfer' => 'Transfers',
+        'expense' => 'Expenses',
     ];
 
     public static function next(string $kind): string

@@ -11,6 +11,11 @@ use App\Models\Payment;
 use App\Models\Product;
 use App\Models\PurchaseBill;
 use App\Models\PurchaseReturn;
+use App\Models\Quotation;
+use App\Models\Sale;
+use App\Models\SaleReturn;
+use App\Models\SalesOrder;
+use App\Models\Shift;
 use App\Models\StockAdjustment;
 use App\Models\Supplier;
 use App\Models\Transfer;
@@ -40,9 +45,8 @@ class AppServiceProvider extends ServiceProvider
 
         Password::defaults(fn () => Password::min(8));
 
-        // Short, stable names for what ledger rows refer to (sales join in
-        // Phase 4). Not enforced, so other morph columns (roles) keep their
-        // class names.
+        // Short, stable names for what ledger rows refer to. Not enforced, so
+        // other morph columns (roles) keep their class names.
         Relation::morphMap([
             'product' => Product::class,
             'stock_adjustment' => StockAdjustment::class,
@@ -54,6 +58,11 @@ class AppServiceProvider extends ServiceProvider
             'expense' => Expense::class,
             'purchase_bill' => PurchaseBill::class,
             'purchase_return' => PurchaseReturn::class,
+            'sale' => Sale::class,
+            'sale_return' => SaleReturn::class,
+            'quotation' => Quotation::class,
+            'sales_order' => SalesOrder::class,
+            'shift' => Shift::class,
         ]);
     }
 }

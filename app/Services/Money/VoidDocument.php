@@ -9,6 +9,11 @@ use App\Models\Payment;
 use App\Models\PurchaseBill;
 use App\Models\PurchaseBillItem;
 use App\Models\PurchaseReturn;
+use App\Models\Sale;
+use App\Models\SaleItem;
+use App\Models\SaleReturn;
+use App\Models\SalesOrder;
+use App\Models\SalesOrderItem;
 use App\Models\StockMovement;
 use App\Models\Transfer;
 use App\Services\Inventory\InsufficientStock;
@@ -24,10 +29,14 @@ use Illuminate\Support\Str;
 
 /**
  * Cancels a saved document (payment, transfer, expense, purchase bill or
- * return) without editing history: every stock, party and account row it
- * posted gets a reversing row dated today, and the document is stamped
- * voided with the reason. Payments made with a bill or return can be voided
- * along with it.
+ * return, sale or customer return) without editing history: every stock,
+ * party and account row it posted gets a reversing row dated today, and the
+ * document is stamped voided with the reason. Payments made with a bill or
+ * return can be voided along with it.
+ *
+ * Sales: one with returns can't be voided (void the returns first); a
+ * delivery comes off its order again; voiding an exchange sale also voids
+ * the return taken in with it, since together they were one transaction.
  */
 final class VoidDocument
 {
@@ -41,7 +50,7 @@ final class VoidDocument
      * @throws DomainException when it can't be voided
      * @throws InsufficientStock when stock it added has already gone
      */
-    public function handle(Payment|Transfer|Expense|PurchaseBill|PurchaseReturn $document, string $reason, bool $withPayments = false): void
+    public function handle(Payment|Transfer|Expense|PurchaseBill|PurchaseReturn|Sale|SaleReturn $document, string $reason, bool $withPayments = false): void
     {
         $reason = trim($reason);
         if ($reason === '') {
@@ -55,19 +64,41 @@ final class VoidDocument
                 throw new DomainException("{$locked->number} is already void.");
             }
 
-            if ($locked instanceof PurchaseBill) {
+            if ($locked instanceof PurchaseBill || $locked instanceof Sale) {
                 $returns = $locked->returns()->notVoided()->pluck('number');
                 if ($returns->isNotEmpty()) {
                     throw new DomainException("Void its returns first ({$returns->implode(', ')}).");
                 }
             }
 
+            if ($locked instanceof SaleReturn && $locked->exchange_sale_id
+                && ($exchangeSale = Sale::query()->whereKey($locked->exchange_sale_id)->first()) && ! $exchangeSale->isVoided()) {
+                throw new DomainException("It was part of an exchange: void {$exchangeSale->number} instead, which undoes both.");
+            }
+
             $note = Str::limit("Void of {$locked->number}: {$reason}", 157);
 
-            // What a return took off its bill can be returned again (bill items before stock, as when returning).
+            // What a return took off its bill or invoice can be returned again (those lines before stock, as when returning).
             if ($locked instanceof PurchaseReturn) {
                 foreach ($locked->items()->whereNotNull('purchase_bill_item_id')->get() as $item) {
                     PurchaseBillItem::query()->whereKey($item->purchase_bill_item_id)->decrement('returned_quantity', $item->base_quantity);
+                }
+            }
+            if ($locked instanceof SaleReturn) {
+                foreach ($locked->items()->whereNotNull('sale_item_id')->get() as $item) {
+                    SaleItem::query()->whereKey($item->sale_item_id)->decrement('returned_quantity', $item->base_quantity);
+                }
+            }
+
+            // A delivery comes off its order, which can then be delivered again.
+            if ($locked instanceof Sale && $locked->sales_order_id) {
+                SalesOrder::query()->whereKey($locked->sales_order_id)->lockForUpdate()->first(); // the order before its lines, as when delivering
+                $orderItems = SalesOrderItem::query()->where('sales_order_id', $locked->sales_order_id)->lockForUpdate()->get()->keyBy('id');
+                foreach ($locked->items()->whereNotNull('sales_order_item_id')->get() as $item) {
+                    if ($orderItem = $orderItems[$item->sales_order_item_id] ?? null) {
+                        $orderItem->delivered_quantity = Decimal::sub($orderItem->delivered_quantity, $item->quantity);
+                        $orderItem->save();
+                    }
                 }
             }
 
@@ -96,6 +127,14 @@ final class VoidDocument
             if ($withPayments && ($locked instanceof PurchaseBill || $locked instanceof PurchaseReturn)) {
                 foreach ($locked->payments()->notVoided()->get() as $payment) {
                     $this->handle($payment, "{$locked->number} was voided: {$reason}");
+                }
+            }
+
+            if ($locked instanceof Sale) {
+                $locked->salesOrder?->refreshStatus();
+
+                if (($exchange = $locked->exchangeReturn) && ! $exchange->isVoided()) {
+                    $this->handle($exchange, "{$locked->number} was voided: {$reason}");
                 }
             }
         });

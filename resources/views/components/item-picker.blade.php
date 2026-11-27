@@ -31,7 +31,7 @@
     </div>
 
     @if (mb_strlen(trim($this->pickerSearch)) >= 2)
-        <div class="list-group position-absolute w-100 shadow-lg mt-1 overflow-auto" style="z-index: 1060; max-height: 22rem" x-ref="list" role="listbox">
+        <div class="list-group position-absolute w-100 shadow-lg mt-1 overflow-auto bg-body rounded-2" style="z-index: 1060; max-height: 22rem" x-ref="list" role="listbox">
             @forelse ($results as $variant)
                 <button type="button" class="list-group-item list-group-item-action py-2" role="option"
                         wire:key="pick-{{ $variant->id }}" wire:click="pick({{ $variant->id }})">

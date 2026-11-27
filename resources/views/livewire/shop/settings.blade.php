@@ -48,8 +48,18 @@
                 </div>
 
                 <div class="card">
-                    <div class="card-header"><h5 class="card-title mb-0">Customers &amp; credit</h5></div>
+                    <div class="card-header hstack">
+                        <h5 class="card-title mb-0 flex-grow-1">Sales, tax &amp; credit</h5>
+                        <a href="{{ route('shop.settings.printing') }}" wire:navigate class="btn btn-sm btn-light"><i class="ri-printer-line me-1"></i>Print &amp; invoice settings</a>
+                    </div>
                     <div class="card-body">
+                        <label class="form-label d-block">GST</label>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" role="switch" id="f-taxInclusive" wire:model="taxInclusive">
+                            <label class="form-check-label" for="f-taxInclusive">Prices already include GST</label>
+                        </div>
+                        <div class="form-text mb-4">GST applies only to items given a GST rate on their product page, or to a sale given a rate at the till. Off: GST is added on top of the price. On: it’s worked out of the price.</div>
+
                         <label class="form-label d-block">Credit limits</label>
                         <div class="form-check form-switch">
                             <input class="form-check-input" type="checkbox" role="switch" id="f-blockOverCreditLimit" wire:model="blockOverCreditLimit">

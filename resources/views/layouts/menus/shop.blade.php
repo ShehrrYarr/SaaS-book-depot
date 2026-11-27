@@ -13,6 +13,60 @@
         </a>
     </li>
 
+    @canany(['pos.access', 'sales.view-all', 'shifts.manage', 'orders.manage'])
+        <li class="menu-title" role="presentation">Selling</li>
+
+        @can('pos.access')
+            <li class="slide">
+                <a href="{{ route('shop.pos') }}" class="side-menu__item" role="menuitem" wire:navigate>
+                    <span class="side_menu_icon"><i class="ri-shopping-cart-2-line"></i></span>
+                    <span class="side-menu__label">Point of sale</span>
+                </a>
+            </li>
+        @endcan
+
+        @canany(['pos.access', 'sales.view-all'])
+            <li class="slide">
+                <a href="{{ route('shop.sales.index') }}" class="side-menu__item" role="menuitem" wire:navigate>
+                    <span class="side_menu_icon"><i class="ri-file-list-3-line"></i></span>
+                    <span class="side-menu__label">Sales</span>
+                </a>
+            </li>
+
+            <li class="slide">
+                <a href="{{ route('shop.sale-returns.index') }}" class="side-menu__item" role="menuitem" wire:navigate>
+                    <span class="side_menu_icon"><i class="ri-arrow-go-back-line"></i></span>
+                    <span class="side-menu__label">Customer returns</span>
+                </a>
+            </li>
+        @endcanany
+
+        @canany(['pos.access', 'shifts.manage'])
+            <li class="slide">
+                <a href="{{ route('shop.shifts.index') }}" class="side-menu__item" role="menuitem" wire:navigate>
+                    <span class="side_menu_icon"><i class="ri-safe-2-line"></i></span>
+                    <span class="side-menu__label">Shifts</span>
+                </a>
+            </li>
+        @endcanany
+
+        @can('orders.manage')
+            <li class="slide">
+                <a href="{{ route('shop.orders.index') }}" class="side-menu__item" role="menuitem" wire:navigate>
+                    <span class="side_menu_icon"><i class="ri-file-list-2-line"></i></span>
+                    <span class="side-menu__label">School orders</span>
+                </a>
+            </li>
+
+            <li class="slide">
+                <a href="{{ route('shop.quotations.index') }}" class="side-menu__item" role="menuitem" wire:navigate>
+                    <span class="side_menu_icon"><i class="ri-file-text-line"></i></span>
+                    <span class="side-menu__label">Quotations</span>
+                </a>
+            </li>
+        @endcan
+    @endcanany
+
     @can('products.view')
         <li class="menu-title" role="presentation">Catalog &amp; stock</li>
 
@@ -180,9 +234,16 @@
 
         @can('settings.manage')
             <li class="slide">
-                <a href="{{ route('shop.settings') }}" class="side-menu__item" role="menuitem" wire:navigate>
+                <a href="{{ route('shop.settings') }}" class="side-menu__item" role="menuitem" wire:navigate data-active-exact>
                     <span class="side_menu_icon"><i class="ri-store-3-line"></i></span>
                     <span class="side-menu__label">Shop settings</span>
+                </a>
+            </li>
+
+            <li class="slide">
+                <a href="{{ route('shop.settings.printing') }}" class="side-menu__item" role="menuitem" wire:navigate>
+                    <span class="side_menu_icon"><i class="ri-printer-line"></i></span>
+                    <span class="side-menu__label">Print &amp; invoices</span>
                 </a>
             </li>
         @endcan

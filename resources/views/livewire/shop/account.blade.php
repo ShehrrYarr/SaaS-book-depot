@@ -43,6 +43,34 @@
                     @endif
                 </div>
             </div>
+
+            @if ($canApprove)
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="card-title mb-0">Approval PIN</h5>
+                        <p class="text-muted fs-13 mb-0 mt-1">When a cashier’s role doesn’t allow something (a bigger discount, a changed price, credit, a return), you can approve it at their till by typing this PIN. Each approval is logged.</p>
+                    </div>
+                    <div class="card-body">
+                        @if ($supportSession)
+                            <div class="alert alert-warning mb-0">PINs can’t be changed during a support session.</div>
+                        @else
+                            <form wire:submit="savePin" class="vstack gap-4" novalidate>
+                                <div class="row g-3">
+                                    <div class="col-6"><x-form.input name="pin" :label="$hasPin ? 'New PIN' : 'PIN'" type="password" inputmode="numeric" maxlength="8" autocomplete="off" required /></div>
+                                    <div class="col-6"><x-form.input name="pin_confirmation" label="Repeat PIN" type="password" inputmode="numeric" maxlength="8" autocomplete="off" required /></div>
+                                </div>
+                                <div class="hstack gap-2">
+                                    <span class="text-muted fs-13 flex-grow-1">{{ $hasPin ? 'You have a PIN.' : 'No PIN set yet.' }} 4–8 digits; keep it to yourself.</span>
+                                    @if ($hasPin)
+                                        <button type="button" class="btn btn-link text-danger" wire:click="removePin" wire:confirm="Remove your PIN? You won’t be able to approve at the till.">Remove</button>
+                                    @endif
+                                    <button type="submit" class="btn btn-primary">Save PIN</button>
+                                </div>
+                            </form>
+                        @endif
+                    </div>
+                </div>
+            @endif
         </div>
     </div>
 </div>

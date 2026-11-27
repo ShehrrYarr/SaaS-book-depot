@@ -59,6 +59,12 @@ Al-Noor's money and purchasing (`DemoAccountsSeeder`, also made up):
 - Green Valley School on School prices with a credit limit, an opening balance and a part payment; a teacher who paid by card; a photocopy shop on Wholesale prices
 - Two expenses and a cash deposit into the bank
 
+Al-Noor's selling (`DemoSalesSeeder`):
+
+- A closed shift by the cashier with four sales (cash with change, the Class 5 booklist paid by card and cash, a dozen registers on Mrs. Farah's account) and a returned pen; the count came out Rs. 20 short
+- An open quotation for Sunrise Grammar School, and a Green Valley School order with a Rs. 10,000 advance and its first delivery
+- The owner's approval PIN is `1234` (demo only)
+
 ## Things worth trying
 
 - Sign in to Al-Noor with an Iqra account: it's refused (accounts belong to one shop).
@@ -86,6 +92,19 @@ Al-Noor's money and purchasing (`DemoAccountsSeeder`, also made up):
 - **Cash & bank**: balances per account; open one for its transactions. **Transfers** moves cash into the bank; **Expenses** has its own categories.
 - **Shop settings → Customers & credit**: whether going over a credit limit only warns or blocks (used by the till in Phase 4).
 - Sign in as the cashier: they can receive payments and see customers' balances, but can't refund, void, or open suppliers, purchases or accounts.
+
+**Selling and documents (Phase 4)**, signed in as the Al-Noor owner (or the cashier, who has to open a shift first):
+
+- **Point of sale**: open a shift, scan or search items, switch a register to Dozen, press F4 and pick Green Valley School (prices change to School), then pay part by card and tap a cash amount: the change shows. Complete, then print the receipt (F9) or the A4 invoice, or share it on WhatsApp.
+- **Class set** adds the Class 5 booklist with the optional geometry box unticked. **Held** keeps a cart for later, at any till.
+- **Return**: type or scan an invoice number, choose what comes back, then add new items for an exchange; the customer pays or gets back the difference (or it comes off their account).
+- Sign in as the cashier and give more than a 10% discount: the till asks for an approval PIN (the owner's is `1234`).
+- **Shifts → your shift**: type the cash counted to see it over or short, then close the shift.
+- **School orders → SO-00001 → Deliver** the remaining readers; voiding that invoice puts them back on the order. **Quotations → QT-00001 → Make it an order.**
+- **Print & invoices** (Administration): type a header line in Urdu and watch the receipt and A4 previews; change a document prefix.
+- **Shop settings → Sales, tax & credit**: switch prices to include GST.
+
+An existing local database picks up Phase 4 with `php artisan migrate` (the demo sales come with `migrate:fresh --seed`). Receipts print from Chrome; for printing without a dialog, start Chrome on the till computer with `--kiosk-printing` and make the receipt printer its default.
 
 An existing local database picks up Phase 3 with `php artisan migrate` and then `php artisan bookdepot:sync-permissions` (which adds Cash in Hand, the Walk-in Customer and expense categories to every shop). The demo money data comes with `php artisan migrate:fresh --seed`.
 

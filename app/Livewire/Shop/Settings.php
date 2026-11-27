@@ -17,7 +17,7 @@ use Livewire\WithFileUploads;
 /**
  * The shop's business profile (permission: settings.manage). The shop code
  * is set by the Super Admin, since changing it changes the sign-in address.
- * Print and invoice settings join this page in Phase 4.
+ * Print and invoice settings have their own page (PrintSettings).
  */
 #[Layout('layouts::app', ['area' => 'shop'])]
 #[Title('Shop settings')]
@@ -47,8 +47,10 @@ class Settings extends Component
 
     public string $lowStockThreshold = '';
 
-    // Customers
+    // Sales and customers
     public bool $blockOverCreditLimit = false;
+
+    public bool $taxInclusive = false;
 
     public function mount(): void
     {
@@ -60,6 +62,7 @@ class Settings extends Component
         $this->allowNegativeStock = $shop->allowsNegativeStock();
         $this->lowStockThreshold = (string) $shop->lowStockThreshold();
         $this->blockOverCreditLimit = $shop->blocksOverCreditLimit();
+        $this->taxInclusive = (bool) $shop->setting('sales.tax_inclusive', false);
     }
 
     public function save(): void
@@ -71,6 +74,7 @@ class Settings extends Component
                 'allowNegativeStock' => ['boolean'],
                 'lowStockThreshold' => ['required', 'integer', 'min:0', 'max:100000'],
                 'blockOverCreditLimit' => ['boolean'],
+                'taxInclusive' => ['boolean'],
             ],
             ShopRules::messages(),
             ShopRules::attributes() + ['lowStockThreshold' => 'default low-stock alert'],
@@ -83,6 +87,7 @@ class Settings extends Component
             'inventory.allow_negative_stock' => $this->allowNegativeStock,
             'inventory.low_stock_threshold' => (int) $this->lowStockThreshold,
             'sales.credit_limit_action' => $this->blockOverCreditLimit ? 'block' : 'warn',
+            'sales.tax_inclusive' => $this->taxInclusive,
         ]);
         $changed = array_keys($shop->getDirty());
         $shop->save();

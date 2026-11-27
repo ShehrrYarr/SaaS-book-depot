@@ -41,6 +41,13 @@
                             @endif
                         </div>
 
+                        @if ($order && ! $refund)
+                            <div class="alert alert-light border mb-0 fs-13">
+                                An advance against order <a href="{{ route('shop.orders.show', $order) }}" wire:navigate class="fw-semibold">{{ $order->number }}</a>
+                                ({{ money($order->total) }}). It goes on the customer’s account now; deliveries are charged against it.
+                            </div>
+                        @endif
+
                         @if ($bill)
                             <div class="alert alert-light border mb-0 fs-13">
                                 Against bill <a href="{{ route('shop.purchases.show', $bill) }}" wire:navigate class="fw-semibold">{{ $bill->number }}</a>
