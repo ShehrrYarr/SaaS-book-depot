@@ -487,6 +487,8 @@ Sections 1–16 give BookDepot a server of its own. It can instead live in a sub
 
    `SESSION_PATH` and `SESSION_COOKIE` keep its sign-ins apart from the other apps on the same address. `ASSET_URL` is also read by the build, so the theme's icon fonts are fetched from `/sbdms/fonts/…`.
 3. **Build and install** as in step 6 (`npx mix --production` after `.env` is in place). Run `artisan` commands as the web server's user, so the log files they create stay writable: `runuser -u www-data -- php artisan migrate --force`.
+
+   **Don't cache the routes here:** in a subfolder, Laravel's route cache misreads the app's own front page (`/sbdms/` answers "405 Method Not Allowed"). Instead of `php artisan optimize`, run `php artisan config:cache`, `php artisan event:cache` and `php artisan view:cache` (and `php artisan route:clear` if routes were cached).
 4. **Apache:** a file of its own, `/etc/apache2/conf-available/sbdms.conf`, then `sudo a2enconf sbdms && sudo apache2ctl configtest && sudo systemctl reload apache2`:
 
    ```apache
@@ -523,4 +525,4 @@ Sections 1–16 give BookDepot a server of its own. It can instead live in a sub
    * * * * * www-data cd /var/www/SaaS-BookDeputManagmentSystem && php artisan schedule:run >> /dev/null 2>&1
    ```
 
-Updates are the same as section 11, with the `artisan` lines run as `www-data`.
+Updates are the same as section 11, with the `artisan` lines run as `www-data` and the three cache commands above in place of `optimize`.
