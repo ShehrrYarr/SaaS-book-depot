@@ -5,6 +5,7 @@ namespace Tests\Feature\Catalog;
 use App\Enums\ShopStatus;
 use App\Livewire\Shop\Catalog\Products\Form as ProductForm;
 use App\Livewire\Shop\Catalog\Products\Show as ProductPage;
+use App\Models\ClassSet;
 use App\Models\Product;
 use App\Services\Catalog\ProductImages;
 use App\Services\Shops\CreateShop;
@@ -140,7 +141,13 @@ class ProductPicturesTest extends TestCase
         CurrentShop::set($shop);
 
         $products = Product::query()->with('variants')->get();
-        $this->assertTrue($products->every(fn (Product $item) => str_ends_with((string) $item->image_path, '.svg')), 'Every demo item has a drawing.');
+        $this->assertGreaterThanOrEqual(50, $products->count(), 'The demo shop has a full shelf.');
+        $this->assertSame([], $products->reject(fn (Product $item) => str_ends_with((string) $item->image_path, '.svg'))->pluck('name')->all(), 'Every demo item has a drawing.');
+        $this->assertSame(4, ClassSet::query()->count(), 'Green Valley’s Class 4, 5 and 6 sets and Sunrise’s Class 5.');
+
+        // Topping up an existing shop adds nothing twice.
+        app(DemoCatalogSeeder::class)->seedShelves($shop);
+        $this->assertSame($products->count(), Product::query()->count());
         $pens = $products->firstWhere('name', 'Roshan ball pen');
         $this->assertTrue($pens->variants->every(fn ($variant) => $variant->image_path !== null), 'Each pen colour has its own.');
 

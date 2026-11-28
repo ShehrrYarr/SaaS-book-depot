@@ -42,7 +42,14 @@ The home page (`/`) is the public landing page. Its **Sign in** button goes to `
 
 ## Demo catalog (Al-Noor)
 
-Every demo shop starts with the book-depot categories, units and classes. Al-Noor also has a small made-up catalog (`DemoCatalogSeeder`; publishers, brands and schools are fictional):
+Every demo shop starts with the book-depot categories, units and classes. Al-Noor also has a made-up catalog of about 65 items, each with a drawn picture (`DemoCatalogSeeder` and `DemoPictures`; publishers, brands and schools are fictional):
+
+- Textbooks for Classes 4, 5, 6 and 9 (English, Maths, Urdu, Science, Social Studies, Islamiat, Computer, GK, Physics, Chemistry, Biology), a dictionary and an atlas, with ISBNs and school prices
+- Copies and a diary; pencils, colour pencils, gel pens, markers and highlighters by colour; erasers and sharpeners by the box; a ruler, glue, scissors, a calculator, paints and brushes; a stapler, a clip file and document bags; school bags, water bottles and lunch boxes by colour; trousers and a sweater in sizes, a tie and socks; colour paper and flash cards
+- Class sets for Green Valley's Class 4 and Class 6 and Sunrise Grammar's Class 5 as well
+- To add the newer items to an older local Al-Noor shop without wiping it, run `DemoCatalogSeeder::seedShelves()` and `drawPictures()` for the shop (they skip what's already there); `migrate:fresh --seed` builds everything from scratch
+
+The core the other demo seeders rely on:
 
 - Four Class 5 textbooks with ISBNs and school prices
 - **Register 200 pages**: three rulings, sold by the piece and by the dozen (wholesale prices too)
