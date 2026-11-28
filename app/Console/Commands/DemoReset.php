@@ -8,6 +8,7 @@ use App\Support\Demo;
 use Database\Seeders\DemoShopsSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Database\Console\Migrations\FreshCommand;
+use Illuminate\Database\Console\WipeCommand;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -60,8 +61,16 @@ class DemoReset extends Command
         $this->call('down', ['--retry' => 60]);
 
         try {
+            // Live servers block destructive commands (AppServiceProvider); migrate:fresh runs db:wipe, so both are let through here.
             FreshCommand::prohibit(false);
+            WipeCommand::prohibit(false);
             $this->call('migrate:fresh', ['--force' => true]);
+            if (Shop::query()->exists()) {
+                $this->error('The database wasn’t wiped, so the demo shops weren’t rebuilt. Check the database user can drop tables.');
+                Log::error('Demo reset: the database still had shops after migrate:fresh.');
+
+                return self::FAILURE;
+            }
             Storage::disk(ProductImages::DISK)->deleteDirectory(ProductImages::FOLDER);
             $this->call('db:seed', ['--class' => DemoShopsSeeder::class, '--force' => true]);
             $this->call('permission:cache-reset');
