@@ -9,24 +9,36 @@ use App\Models\Grade;
 use App\Models\Product;
 use App\Models\StockMovement;
 use App\Models\Unit;
+use App\Services\Catalog\ProductImages;
 use App\Services\Catalog\SaveProduct;
+use App\Support\Audit;
 use App\Support\Decimal;
 use App\Support\Tenancy\CurrentShop;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 /**
  * Add or edit an item with its variants, packs and prices (permission:
  * products.manage). Property names match SaveProduct's input, so its
  * validation errors appear on the right fields. Cost prices are left out
  * entirely for staff without products.view-cost.
+ *
+ * Pictures (optional): one for the item, and one per variant where it looks
+ * different (the red pen). They're stored after the item is saved, through
+ * ProductImages; variant pictures are matched to the saved variants by row
+ * order, which SaveProduct keeps as sort_order.
  */
 #[Layout('layouts::app', ['area' => 'shop'])]
 class Form extends Component
 {
+    use WithFileUploads;
+
     private const FILLABLE_COLUMNS = ['cost_price', 'retail_price', 'wholesale_price', 'school_price', 'low_stock_threshold'];
 
     private const DEFAULT_SUBJECTS = [
@@ -72,6 +84,17 @@ class Form extends Component
     public array $packs = [];
 
     public bool $showLevelPrices = false;
+
+    /** A new picture for the item (a Livewire temporary upload). */
+    public $picture = null;
+
+    public bool $removePicture = false;
+
+    /** @var array<string, mixed> new variant pictures, by variant row key */
+    public array $variantPictures = [];
+
+    /** @var list<string> variant rows whose own picture is taken off */
+    public array $removedVariantPictures = [];
 
     public function mount(?Product $product = null): void
     {
@@ -289,13 +312,100 @@ class Form extends Component
         }
     }
 
+    public function updatedPicture(): void
+    {
+        $this->removePicture = false;
+        $this->validateOnly('picture', ['picture' => ['nullable', ...ProductImages::RULES]], [], ['picture' => 'picture']);
+    }
+
+    public function clearPicture(): void
+    {
+        $this->picture = null;
+        $this->removePicture = (bool) $this->product?->image_path;
+        $this->resetErrorBag('picture');
+    }
+
+    public function updatedVariantPictures(mixed $value, string $key): void
+    {
+        $this->removedVariantPictures = array_values(array_diff($this->removedVariantPictures, [$key]));
+        $this->validateOnly("variantPictures.{$key}", ["variantPictures.{$key}" => ['nullable', ...ProductImages::RULES]], [], ["variantPictures.{$key}" => 'picture']);
+    }
+
+    public function clearVariantPicture(string $key): void
+    {
+        unset($this->variantPictures[$key]);
+        $this->resetErrorBag("variantPictures.{$key}");
+        $row = collect($this->variants)->firstWhere('key', $key);
+        if ($row && ($row['image_url'] ?? null) && ! in_array($key, $this->removedVariantPictures, true)) {
+            $this->removedVariantPictures[] = $key;
+        }
+    }
+
     public function save(SaveProduct $saver): void
     {
-        $isNew = $this->product === null;
-        $product = $saver->handle($this->product, $this->formData(), $this->canSeeCost());
+        $this->validate(
+            ['picture' => ['nullable', ...ProductImages::RULES], 'variantPictures.*' => ['nullable', ...ProductImages::RULES]],
+            [],
+            ['picture' => 'picture', 'variantPictures.*' => 'picture'],
+        );
 
-        session()->flash('toast', ['message' => ($isNew ? 'Added ' : 'Saved ').$product->name.'.']);
+        $isNew = $this->product === null;
+        $before = $isNew ? collect() : $this->product->variants()->whereNotNull('image_path')->pluck('image_path', 'id');
+        $product = $saver->handle($this->product, $this->formData(), $this->canSeeCost());
+        $problem = $this->savePictures($product, $before, $isNew);
+
+        session()->flash('toast', $problem
+            ? ['message' => ($isNew ? 'Added ' : 'Saved ').$product->name.', but not its picture. '.$problem, 'type' => 'warning']
+            : ['message' => ($isNew ? 'Added ' : 'Saved ').$product->name.'.']);
         $this->redirectRoute('shop.products.show', ['product' => $product], navigate: true);
+    }
+
+    /** Stores, replaces or removes the pictures; returns what went wrong, if anything. */
+    private function savePictures(Product $product, Collection $before, bool $isNew): ?string
+    {
+        $changed = false;
+        $problem = null;
+
+        try {
+            if ($this->picture) {
+                ProductImages::replace($product, $this->picture);
+                $changed = true;
+            } elseif ($this->removePicture) {
+                ProductImages::remove($product);
+                $changed = true;
+            }
+        } catch (InvalidArgumentException $e) {
+            $problem = $e->getMessage();
+        }
+
+        $saved = $product->variants->keyBy('sort_order');
+        foreach (array_values($this->variants) as $index => $row) {
+            $variant = $saved[$index] ?? null;
+            if (! $variant) {
+                continue;
+            }
+
+            try {
+                if ($file = $this->variantPictures[$row['key']] ?? null) {
+                    ProductImages::replace($variant, $file);
+                    $changed = true;
+                } elseif (in_array($row['key'], $this->removedVariantPictures, true)) {
+                    ProductImages::remove($variant);
+                    $changed = true;
+                }
+            } catch (InvalidArgumentException $e) {
+                $problem ??= $e->getMessage();
+            }
+        }
+
+        // Variants the save removed take their pictures with them.
+        $before->except($product->variants->pluck('id')->all())->each(fn (string $path) => ProductImages::delete($path));
+
+        if ($changed && ! $isNew) {
+            Audit::record('product.updated', "Changed the pictures of {$product->name}", $product, ['fields' => ['pictures']]);
+        }
+
+        return $problem;
     }
 
     private function formData(): array
@@ -366,6 +476,7 @@ class Form extends Component
                 'school_price' => $trim($base?->school_price),
                 'low_stock_threshold' => $trim($variant->low_stock_threshold),
                 'is_active' => $variant->is_active,
+                'image_url' => $variant->image_path ? $variant->imageUrl() : null,
                 'in_use' => $inUse->contains($variant->id),
                 'on_hand' => Decimal::trim($variant->onHand()),
             ]);
@@ -391,7 +502,7 @@ class Form extends Component
         return array_merge([
             'key' => Str::random(8), 'id' => null, 'option1' => '', 'option2' => '', 'option3' => '', 'sku' => '', 'barcode' => '',
             'cost_price' => '', 'retail_price' => '', 'wholesale_price' => '', 'school_price' => '', 'low_stock_threshold' => '',
-            'opening_stock' => '', 'is_active' => true, 'in_use' => false, 'on_hand' => null,
+            'opening_stock' => '', 'is_active' => true, 'image_url' => null, 'in_use' => false, 'on_hand' => null,
         ], $overrides);
     }
 

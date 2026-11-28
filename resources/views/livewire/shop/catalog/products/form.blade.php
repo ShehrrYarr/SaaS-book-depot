@@ -150,6 +150,7 @@
                                 <table class="table table-sm align-middle mb-2">
                                     <thead class="table-light">
                                         <tr class="fs-12 text-nowrap">
+                                            <th scope="col" style="width: 3.25rem">Picture</th>
                                             @foreach ($optionNames as $optionName) <th scope="col" style="min-width: 6rem">{{ $optionName }}</th> @endforeach
                                             <th scope="col" style="min-width: 7rem">SKU</th>
                                             <th scope="col" style="min-width: 8.5rem">Barcode</th>
@@ -181,6 +182,28 @@
                                     <tbody>
                                         @foreach ($variants as $i => $row)
                                             <tr wire:key="variant-{{ $row['key'] }}" @class(['opacity-50' => ! $row['is_active']])>
+                                                @php($rowUpload = $variantPictures[$row['key']] ?? null)
+                                                @php($rowUrl = $rowUpload && ! $errors->has('variantPictures.'.$row['key']) ? $rowUpload->temporaryUrl() : (in_array($row['key'], $removedVariantPictures, true) ? null : ($row['image_url'] ?? null)))
+                                                <td>
+                                                    <div class="position-relative d-inline-block" x-data="picturePicker(@js('variantPictures.'.$row['key']))">
+                                                        <label class="d-block mb-0 cursor-pointer" x-tooltip="@js($rowUrl ? 'Change this variant’s picture' : 'Give this variant its own picture')">
+                                                            @if ($rowUrl)
+                                                                <img src="{{ $rowUrl }}" alt="" class="bd-pic bd-pic-sm border">
+                                                            @else
+                                                                <span class="bd-pic bd-pic-sm text-muted" style="border: 1px dashed var(--bs-border-color)"><i class="ri-image-add-line fs-16"></i></span>
+                                                            @endif
+                                                            <input type="file" class="visually-hidden" accept="image/jpeg,image/png,image/webp" x-on:change="pick($event)" aria-label="Picture for this variant">
+                                                        </label>
+                                                        <span class="position-absolute top-50 start-50 translate-middle spinner-border spinner-border-sm text-primary" x-show="busy" x-cloak role="status"></span>
+                                                        @if ($rowUrl)
+                                                            <button type="button" class="btn btn-link p-0 lh-1 text-danger position-absolute top-0 start-100 translate-middle" wire:click="clearVariantPicture(@js($row['key']))" aria-label="Remove this variant’s picture">
+                                                                <i class="ri-close-circle-fill fs-16"></i>
+                                                            </button>
+                                                        @endif
+                                                        <div class="text-danger fs-11 text-wrap" style="max-width: 8rem" x-show="error" x-text="error" x-cloak></div>
+                                                    </div>
+                                                    @error('variantPictures.'.$row['key']) <div class="text-danger fs-11 text-wrap" style="max-width: 8rem">{{ $message }}</div> @enderror
+                                                </td>
                                                 @foreach ($optionNames as $n => $optionName)
                                                     <td><x-form.cell name="variants.{{ $i }}.option{{ $n + 1 }}" :label="$optionName" maxlength="60" /></td>
                                                 @endforeach
@@ -220,7 +243,10 @@
                                     </tbody>
                                 </table>
                             </div>
-                            <button type="button" class="btn btn-sm btn-light" wire:click="addVariant"><i class="ri-add-line me-1"></i>Add a row</button>
+                            <div class="hstack flex-wrap gap-2">
+                                <button type="button" class="btn btn-sm btn-light" wire:click="addVariant"><i class="ri-add-line me-1"></i>Add a row</button>
+                                <span class="fs-12 text-muted">A variant without its own picture shows the item’s.</span>
+                            </div>
                         @else
                             <div class="row g-4">
                                 <div class="col-md-6"><x-form.input name="variants.0.sku" label="SKU" placeholder="Generated if empty" maxlength="40" /></div>
@@ -328,6 +354,38 @@
             </div>
 
             <div class="col-xxl-4">
+                @php($previewUrl = $picture && ! $errors->has('picture') ? $picture->temporaryUrl() : ($removePicture ? null : $product?->imageUrl()))
+                @php($previewItem = new \App\Models\Product(['name' => $name, 'category_id' => $category_id !== '' ? (int) $category_id : null]))
+                <div class="card">
+                    <div class="card-header"><h5 class="card-title mb-0">Picture</h5></div>
+                    <div class="card-body" x-data="picturePicker('picture')">
+                        <div class="position-relative mx-auto" style="max-width: 18rem">
+                            <x-product-picture :product="$previewItem" :url="$previewUrl" size="lg" class="border" />
+                            <div class="position-absolute top-0 start-0 w-100 h-100" x-show="busy" x-cloak>
+                                <div class="w-100 h-100 d-flex align-items-center justify-content-center gap-2 bg-body bg-opacity-75 rounded-3">
+                                    <span class="spinner-border spinner-border-sm" role="status"></span><span class="fs-13" x-text="progress + '%'"></span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="hstack gap-2 mt-3">
+                            <label class="btn btn-light flex-grow-1 mb-0">
+                                <i class="ri-camera-line me-1"></i>{{ $previewUrl ? 'Change the picture' : 'Add a picture' }}
+                                <input type="file" class="visually-hidden" accept="image/jpeg,image/png,image/webp" x-on:change="pick($event)">
+                            </label>
+                            @if ($previewUrl)
+                                <button type="button" class="btn btn-light text-danger" wire:click="clearPicture" x-tooltip="'Remove the picture'" aria-label="Remove the picture">
+                                    <i class="ri-delete-bin-line"></i>
+                                </button>
+                            @endif
+                        </div>
+                        <div class="text-danger fs-13 mt-2" x-show="error" x-text="error" x-cloak></div>
+                        @error('picture') <div class="text-danger fs-13 mt-2">{{ $message }}</div> @enderror
+                        <div class="form-text">
+                            Shown at the till. On a phone this can take a photo. Without one, the till shows a cover in the category’s colour.
+                        </div>
+                    </div>
+                </div>
+
                 <div class="card">
                     <div class="card-header"><h5 class="card-title mb-0">Selling</h5></div>
                     <div class="card-body vstack gap-4">

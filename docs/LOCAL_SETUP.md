@@ -142,6 +142,12 @@ php artisan bookdepot:backup
 php artisan bookdepot:create-admin
 ```
 
+**Pictures and the picture till (Phase 8):**
+
+- `php artisan migrate` adds the picture columns. The seeded demo items get their drawn pictures with `php artisan migrate:fresh --seed` (it wipes the local data); until then they show coloured stand-in covers.
+- As the owner, edit an item: **Picture → Add a picture** (on a phone it can take a photo). With sizes or colours, each variant row has its own small picture button. The products list and the item's page show the pictures.
+- As the cashier, open **Point of sale**: the till fills the screen. Tap the **Class sets** chip or a category, tap a card (the pen opens a colour chooser), scan or type a barcode or ISBN with nothing selected, switch the sale to **Wholesale**, and press **F9** (or **Pay**) to take the money.
+
 **Landing page and demo mode:**
 
 - Open http://127.0.0.1:8000: the landing page. On a wide screen the receipt prints out as the page opens; on a phone it prints when you scroll to it. The WhatsApp buttons (and the one in the corner, which gives a little buzz every few seconds) open a chat with the BookDepot number. Without a demo site set up there are no **Try as …** buttons, only "Ask us for a demo on WhatsApp".

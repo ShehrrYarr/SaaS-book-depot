@@ -137,13 +137,13 @@
             <div class="wrap">
                 <h2 id="till-title">The till your cashiers will use</h2>
                 <p class="section-intro">
-                    Scan a barcode or type a few letters of a title. A school’s whole class set goes in with one click,
+                    Tap a picture, scan a barcode or type a few letters of a title. A school’s whole class set goes in with one tap,
                     at that school’s own prices, with extras like a geometry box left for the parent to choose.
                     Take cash, a card, a bank transfer, or put it on the school’s account.
                 </p>
                 <figure class="shot">
                     <img src="{{ asset('landing/till.webp') }}" width="1440" height="900" loading="lazy"
-                         alt="The {{ $name }} till: Green Valley School’s Class 5 book set in the cart at school prices, the geometry box left unticked, and a total of Rs. 3,903.">
+                         alt="The {{ $name }} till: item pictures with category chips, Green Valley School’s Class 5 set first; the set in the cart at school prices, the geometry box left unticked, and a total of Rs. 3,903.">
                 </figure>
             </div>
         </section>

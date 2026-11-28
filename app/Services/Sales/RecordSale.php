@@ -5,6 +5,7 @@ namespace App\Services\Sales;
 use App\Enums\AccountTransactionType;
 use App\Enums\PartyEntryType;
 use App\Enums\PaymentMethod;
+use App\Enums\PriceLevel;
 use App\Enums\StockMovementType;
 use App\Models\Account;
 use App\Models\Customer;
@@ -66,6 +67,7 @@ final class RecordSale
         ?SalesOrder $order = null,
         ?string $clientUuid = null,
         ?string $note = null,
+        ?PriceLevel $priceLevel = null,
     ): Sale {
         $date ??= today();
         $shop = CurrentShop::getOrFail();
@@ -109,7 +111,7 @@ final class RecordSale
             }
         }
 
-        return DB::transaction(function () use ($customer, $lines, $math, $payments, $paid, $credit, $date, $shift, $tendered, $change, $exchangeCredit, $order, $clientUuid, $note, $taxRate, $inclusive, $shop) {
+        return DB::transaction(function () use ($customer, $lines, $math, $payments, $paid, $credit, $date, $shift, $tendered, $change, $exchangeCredit, $order, $clientUuid, $note, $taxRate, $inclusive, $shop, $priceLevel) {
             $units = ProductUnit::query()->with(['unit', 'variant.product'])
                 ->whereKey(collect($lines)->pluck('product_unit_id'))->get()->keyBy('id');
 
@@ -120,7 +122,7 @@ final class RecordSale
                 'customer_id' => $customer->id,
                 'location_id' => $shop->defaultLocation()->id,
                 'sales_order_id' => $order?->id,
-                'price_level' => $customer->price_level,
+                'price_level' => $priceLevel ?? $customer->price_level,
                 'sale_date' => $date->toDateString(),
                 'subtotal' => $math['subtotal'],
                 'discount' => $math['discount'],

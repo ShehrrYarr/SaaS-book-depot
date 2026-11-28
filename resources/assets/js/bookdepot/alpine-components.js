@@ -214,4 +214,63 @@ document.addEventListener('alpine:init', () => {
             },
         };
     });
+
+    /* ------------------------------------------------------------------ *
+     * picturePicker — uploads a picture into a Livewire file property.
+     * Photos are shrunk in the browser first (longest side 1600 px, JPEG,
+     * the right way up), so a phone photo goes up in a moment even on
+     * mobile data; the server shrinks it again (ProductImages).
+     *
+     *   <div x-data="picturePicker('picture')">
+     *       <input type="file" accept="image/jpeg,image/png,image/webp" x-on:change="pick($event)">
+     *       <span x-show="busy" x-text="progress + '%'"></span>
+     *   </div>
+     * ------------------------------------------------------------------ */
+    const shrinkPhoto = async (file, maxSide = 1600) => {
+        if (!window.createImageBitmap) {
+            return file;
+        }
+        const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+        const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+        if (scale === 1 && file.size < 1500000) {
+            bitmap.close?.();
+            return file;
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        const context = canvas.getContext('2d');
+        context.fillStyle = '#fff';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close?.();
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.88));
+        return blob ? new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }) : file;
+    };
+
+    Alpine.data('picturePicker', (model) => ({
+        busy: false,
+        progress: 0,
+        error: '',
+
+        async pick(event) {
+            const file = event.target.files?.[0];
+            event.target.value = '';
+            if (!file) {
+                return;
+            }
+            if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
+                this.error = 'Choose a JPG, PNG or WebP picture.';
+                return;
+            }
+            this.error = '';
+            this.busy = true;
+            this.progress = 0;
+            const upload = await shrinkPhoto(file).catch(() => file);
+            this.$wire.upload(model, upload,
+                () => { this.busy = false; },
+                () => { this.busy = false; this.error = 'The picture couldn’t be uploaded. Try again.'; },
+                (event) => { this.progress = event.detail.progress; });
+        },
+    }));
 });

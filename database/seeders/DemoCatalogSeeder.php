@@ -9,9 +9,11 @@ use App\Models\Category;
 use App\Models\ClassSet;
 use App\Models\Customer;
 use App\Models\Grade;
+use App\Models\Product;
 use App\Models\Shop;
 use App\Models\Unit;
 use App\Services\Catalog\ProductCodes;
+use App\Services\Catalog\ProductImages;
 use App\Services\Catalog\SaveProduct;
 use App\Services\Inventory\RecordAdjustment;
 use App\Support\Tenancy\CurrentShop;
@@ -20,7 +22,8 @@ use App\Support\Tenancy\CurrentShop;
  * A small fictional catalog for a demo shop: textbooks, a register sold by
  * the piece and by the dozen, a uniform in sizes, pens by colour, paper by
  * the ream, a service, two schools and a Class 5 set. Publishers, brands
- * and schools are made up.
+ * and schools are made up. Every item gets a drawn picture (DemoPictures),
+ * and the pens and chart paper one per colour, so the till looks real.
  */
 class DemoCatalogSeeder
 {
@@ -148,6 +151,18 @@ class DemoCatalogSeeder
             foreach ($items as $order => [$variant, $quantity, $optional]) {
                 $set->items()->create(['variant_id' => $variant->id, 'quantity' => $quantity, 'is_optional' => $optional, 'sort_order' => $order]);
             }
+
+            // Pictures for the till (a real shop uploads photos instead)
+            Product::query()->with('variants')->get()->each(function (Product $item) {
+                if ($drawing = DemoPictures::product($item->name)) {
+                    ProductImages::putDrawing($item, $drawing);
+                }
+                foreach ($item->variants as $variant) {
+                    if ($drawing = DemoPictures::variant($item->name, (string) $variant->option1)) {
+                        ProductImages::putDrawing($variant, $drawing);
+                    }
+                }
+            });
         });
     }
 }

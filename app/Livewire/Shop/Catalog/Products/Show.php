@@ -4,6 +4,7 @@ namespace App\Livewire\Shop\Catalog\Products;
 
 use App\Models\Product;
 use App\Models\StockMovement;
+use App\Services\Catalog\ProductImages;
 use App\Support\Audit;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
@@ -57,6 +58,7 @@ class Show extends Component
         $name = $this->product->name;
         DB::transaction(function () use ($name) {
             Audit::record('product.deleted', "Deleted product {$name}", $this->product);
+            ProductImages::forget($this->product);
             $this->product->delete();
         });
 

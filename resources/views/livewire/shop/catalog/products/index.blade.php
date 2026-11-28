@@ -62,12 +62,17 @@
                         @forelse ($products as $product)
                             <tr wire:key="product-{{ $product->id }}">
                                 <td>
-                                    <a href="{{ route('shop.products.show', $product) }}" wire:navigate class="fw-semibold text-body">{{ $product->name }}</a>
-                                    <div class="fs-12 text-muted">
-                                        {{ collect([$product->brand?->name, $product->grade?->name, $product->edition ? 'Ed. '.$product->edition : null])->filter()->implode(' · ') ?: '—' }}
-                                        @if ($product->variants_count > 1)
-                                            <span class="badge bg-info-subtle text-info ms-1">{{ $product->variants_count }} variants</span>
-                                        @endif
+                                    <div class="hstack gap-3">
+                                        <x-product-picture :product="$product" />
+                                        <div class="min-w-0">
+                                            <a href="{{ route('shop.products.show', $product) }}" wire:navigate class="fw-semibold text-body">{{ $product->name }}</a>
+                                            <div class="fs-12 text-muted">
+                                                {{ collect([$product->brand?->name, $product->grade?->name, $product->edition ? 'Ed. '.$product->edition : null])->filter()->implode(' · ') ?: '—' }}
+                                                @if ($product->variants_count > 1)
+                                                    <span class="badge bg-info-subtle text-info ms-1">{{ $product->variants_count }} variants</span>
+                                                @endif
+                                            </div>
+                                        </div>
                                     </div>
                                 </td>
                                 <td class="fs-13">{{ $product->category->fullName() }}</td>

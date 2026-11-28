@@ -117,6 +117,29 @@ class Product extends Model
         return $clean === '' ? null : $clean;
     }
 
+    /** The picture's address, or null when the item shows its drawn stand-in (<x-product-picture>). */
+    public function imageUrl(): ?string
+    {
+        return $this->image_path
+            ? route('shop.media.product', ['product' => $this->id, 'v' => substr(md5($this->image_path), 0, 10)])
+            : null;
+    }
+
+    /** The stand-in's colour (1–8), taken from the top category so a shelf of textbooks looks alike. */
+    public function tone(): int
+    {
+        return ((int) ($this->category?->parent_id ?? $this->category_id) % 8) + 1;
+    }
+
+    /** Two letters for small stand-ins: "Crescent English Reader 5" → "CE". */
+    public function initials(): string
+    {
+        $words = array_values(array_filter(preg_split('/[\s\-—()\/]+/u', $this->name) ?: [], fn ($word) => preg_match('/^\p{L}/u', $word)));
+        $letters = array_map(fn ($word) => mb_substr($word, 0, 1), array_slice($words, 0, 2));
+
+        return mb_strtoupper(implode('', $letters) ?: mb_substr($this->name, 0, 2));
+    }
+
     /** Has this product ever moved stock or been put in a class set? Then it can be archived but not deleted. */
     public function isInUse(): bool
     {

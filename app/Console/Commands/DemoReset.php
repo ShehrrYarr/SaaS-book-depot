@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Shop;
+use App\Services\Catalog\ProductImages;
 use App\Support\Demo;
 use Database\Seeders\DemoShopsSeeder;
 use Illuminate\Console\Command;
@@ -10,13 +11,15 @@ use Illuminate\Database\Console\Migrations\FreshCommand;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 
 use function Laravel\Prompts\confirm;
 
 /**
- * Demo site only: wipes the database and builds the demo shops again, so
- * whatever visitors changed during the day is gone. Run every night by the
- * scheduler, and once by hand to set up a new demo site.
+ * Demo site only: wipes the database (and the product pictures visitors
+ * uploaded) and builds the demo shops again, so whatever visitors changed
+ * during the day is gone. Run every night by the scheduler, and once by hand
+ * to set up a new demo site.
  *
  * Wiping is refused unless demo mode is on AND every shop in the database is
  * one of the demo shops, so pointing it at a real database does nothing.
@@ -59,6 +62,7 @@ class DemoReset extends Command
         try {
             FreshCommand::prohibit(false);
             $this->call('migrate:fresh', ['--force' => true]);
+            Storage::disk(ProductImages::DISK)->deleteDirectory(ProductImages::FOLDER);
             $this->call('db:seed', ['--class' => DemoShopsSeeder::class, '--force' => true]);
             $this->call('permission:cache-reset');
         } finally {

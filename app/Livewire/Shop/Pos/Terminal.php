@@ -8,9 +8,11 @@ use App\Enums\PriceLevel;
 use App\Livewire\Concerns\WithItemPicker;
 use App\Models\AcademicSession;
 use App\Models\Account;
+use App\Models\Category;
 use App\Models\ClassSet;
 use App\Models\Customer;
 use App\Models\HeldSale;
+use App\Models\Product;
 use App\Models\ProductUnit;
 use App\Models\ProductVariant;
 use App\Models\Sale;
@@ -42,19 +44,22 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use InvalidArgumentException;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Renderless;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
 /**
- * The till (permission: pos.access). The cart lives in the browser (the
- * posTerminal Alpine component in pos.js) so scanning and typing never wait
- * for the server; this component answers its questions (items, customers,
+ * The till (permission: pos.access), full screen: item pictures on the left
+ * (category chips, class sets, search), the sale on the right. The cart
+ * lives in the browser (the posTerminal Alpine component in pos.js) so
+ * scanning and typing never wait for the server; this component answers its
+ * questions (the item grid, a product's variants, scanned codes, customers,
  * class sets, invoices to return against, held carts, PIN approvals) and
  * checks out the finished cart through App\Services\Sales\Checkout.
  *
  * Selling needs an open shift (one per cashier).
  */
-#[Layout('layouts::app', ['area' => 'shop'])]
+#[Layout('layouts::app', ['area' => 'shop', 'chrome' => false])]
 #[Title('Point of sale')]
 class Terminal extends Component
 {
@@ -62,6 +67,9 @@ class Terminal extends Component
 
     /** How long a PIN approval stays usable, in seconds. */
     private const APPROVAL_TTL = 300;
+
+    /** Item cards per page of the grid. */
+    private const GRID_PAGE = 48;
 
     public ?int $shiftId = null;
 
@@ -94,7 +102,7 @@ class Terminal extends Component
 
     private function linePayload(ProductVariant $variant, ?ProductUnit $unit = null, array $extra = []): array
     {
-        $variant->loadMissing(['product.baseUnit', 'units.unit', 'stockLevels']);
+        $variant->loadMissing(['product.baseUnit', 'product.category', 'units.unit', 'stockLevels']);
         $unit ??= $variant->units->firstWhere('is_base', true) ?? $variant->units->first();
 
         return [
@@ -102,6 +110,9 @@ class Terminal extends Component
             'name' => $variant->product->name,
             'label' => $variant->label(),
             'sku' => $variant->sku,
+            'image' => $variant->imageUrl(),
+            'tone' => $variant->product->tone(),
+            'initials' => $variant->product->initials(),
             'track_stock' => (bool) $variant->product->track_stock,
             'on_hand' => Decimal::trim($variant->onHand()),
             'base_short' => $variant->product->baseUnit?->short_name ?? 'pc',
@@ -121,8 +132,140 @@ class Terminal extends Component
         ] + $extra;
     }
 
+    /**
+     * A page of the item grid: active items, optionally in one category (and
+     * its sub-categories) or matching every word typed (name, ISBN, subject,
+     * publisher, SKU, option value, or an exact barcode).
+     */
+    #[Renderless]
+    public function catalog(?int $category = null, string $search = '', int $page = 1): array
+    {
+        $query = Product::query()->where('is_active', true)
+            ->whereHas('variants', fn (Builder $q) => $q->where('is_active', true))
+            ->with(['category', 'brand', 'grade', 'baseUnit', 'variants' => fn ($q) => $q->where('is_active', true)->with(['units.unit', 'stockLevels'])]);
+
+        if ($category) {
+            $query->whereIn('category_id', Category::query()->whereKey($category)->orWhere('parent_id', $category)->pluck('id'));
+        }
+
+        foreach (preg_split('/\s+/u', mb_substr(trim($search), 0, 80), -1, PREG_SPLIT_NO_EMPTY) as $word) {
+            $like = '%'.addcslashes($word, '%_\\').'%';
+            $isbn = Product::normalizeIsbn($word);
+            $query->where(fn (Builder $q) => $q->where('name', 'like', $like)
+                ->orWhere('subject', 'like', $like)
+                ->when($isbn !== null && strlen($isbn) >= 4, fn (Builder $q) => $q->orWhere('isbn', 'like', '%'.$isbn.'%'))
+                ->orWhereHas('brand', fn (Builder $b) => $b->where('name', 'like', $like))
+                ->orWhereHas('variants', fn (Builder $v) => $v->where('is_active', true)->where(fn (Builder $v) => $v
+                    ->where('sku', 'like', $like)->orWhere('option1', 'like', $like)->orWhere('option2', 'like', $like)->orWhere('option3', 'like', $like)))
+                ->orWhereHas('units', fn (Builder $u) => $u->where('barcode', $word)));
+        }
+
+        $page = max(1, min($page, 200));
+        $products = $query->orderBy('name')->orderBy('id')->forPage($page, self::GRID_PAGE + 1)->get();
+
+        return [
+            'items' => $products->take(self::GRID_PAGE)->map(fn (Product $product) => $this->cardPayload($product))->values()->all(),
+            'more' => $products->count() > self::GRID_PAGE,
+        ];
+    }
+
+    /** An item's variants, each ready for the cart (the size or colour chooser). */
+    #[Renderless]
+    public function productVariants(int $productId): array
+    {
+        $product = Product::query()->where('is_active', true)
+            ->with(['category', 'baseUnit', 'variants' => fn ($q) => $q->where('is_active', true)->with(['units.unit', 'stockLevels'])])
+            ->find($productId);
+        if (! $product) {
+            return [];
+        }
+
+        return $product->variants->map(fn (ProductVariant $variant) => $this->linePayload($variant->setRelation('product', $product)))->values()->all();
+    }
+
+    /**
+     * Enter in the search box: what a scanner sends. An exact barcode, SKU or
+     * ISBN gives the item to add; anything else just narrows the grid.
+     */
+    #[Renderless]
+    public function scan(string $code): array
+    {
+        $code = mb_substr(trim($code), 0, 60);
+        if ($code === '') {
+            return ['ok' => false];
+        }
+
+        if ($unit = $this->unitByBarcode($code)) {
+            return ['ok' => true, 'line' => $this->linePayload($unit->variant, $unit)];
+        }
+
+        $variant = $this->pickerBaseQuery()->where('product_variants.sku', $code)->first();
+        if (! $variant && ($isbn = Product::normalizeIsbn($code)) !== null && strlen($isbn) >= 10) {
+            $matches = $this->pickerBaseQuery()->where('products.isbn', $isbn)->limit(2)->get();
+            $variant = $matches->count() === 1 ? $matches->first() : null;
+        }
+
+        return $variant ? ['ok' => true, 'line' => $this->linePayload($variant)] : ['ok' => false];
+    }
+
+    /** One card in the grid; single-variant items carry their cart line so a tap adds them at once. */
+    private function cardPayload(Product $product): array
+    {
+        $variants = $product->variants->each(fn (ProductVariant $variant) => $variant->setRelation('product', $product));
+        $bases = $variants->map(fn (ProductVariant $variant) => $variant->units->firstWhere('is_base', true) ?? $variant->units->first())->filter();
+        $prices = [];
+        foreach (PriceLevel::cases() as $level) {
+            $list = $bases->map(fn (ProductUnit $unit) => $unit->priceFor($level))->sort(fn ($a, $b) => Decimal::cmp($a, $b))->values();
+            $prices[$level->value] = ['from' => (string) $list->first(), 'varies' => $list->unique(fn ($price) => Decimal::trim($price))->count() > 1];
+        }
+
+        $stock = null;
+        $low = false;
+        if ($product->track_stock) {
+            $stock = '0';
+            foreach ($variants as $variant) {
+                $onHand = $variant->onHand();
+                $stock = Decimal::add($stock, $onHand);
+                $low = $low || Decimal::cmp($onHand, $variant->effectiveLowStockThreshold()) <= 0;
+            }
+        }
+
+        return [
+            'id' => $product->id,
+            'name' => $product->name,
+            'sub' => collect([$product->brand?->name, $product->grade?->name])->filter()->implode(' · '),
+            'image' => $product->imageUrl(),
+            'tone' => $product->tone(),
+            'initials' => $product->initials(),
+            'variants' => $variants->count(),
+            'options' => implode(' / ', $product->optionNames()),
+            'prices' => $prices,
+            'stock' => $stock !== null ? Decimal::trim($stock) : null,
+            'low' => $low,
+            'unit' => $product->baseUnit?->short_name ?? 'pc',
+            'line' => $variants->count() === 1 ? $this->linePayload($variants->first()) : null,
+        ];
+    }
+
+    /** The category chips above the grid: categories with something to sell, sub-categories under their parent. */
+    private function categoryChips(): array
+    {
+        $counts = Product::query()->where('is_active', true)->selectRaw('category_id, count(*) as aggregate')
+            ->groupBy('category_id')->pluck('aggregate', 'category_id');
+
+        return Category::tree()->map(function (Category $category) use ($counts) {
+            $children = $category->children->filter(fn (Category $child) => ($counts[$child->id] ?? 0) > 0)
+                ->map(fn (Category $child) => ['id' => $child->id, 'name' => $child->name])->values()->all();
+
+            return ($counts[$category->id] ?? 0) > 0 || $children !== []
+                ? ['id' => $category->id, 'name' => $category->name, 'children' => $children]
+                : null;
+        })->filter()->values()->all();
+    }
+
     // ── Customers ────────────────────────────────────────────────────────
 
+    #[Renderless]
     public function customers(string $term = ''): array
     {
         $term = trim($term);
@@ -137,6 +280,7 @@ class Terminal extends Component
             ->map(fn (Customer $customer) => $this->customerPayload($customer))->all();
     }
 
+    #[Renderless]
     public function customer(int $id): ?array
     {
         $customer = Customer::query()->find($id);
@@ -145,6 +289,7 @@ class Terminal extends Component
     }
 
     /** Quick add from the till: name, phone and kind; the rest can be filled in later. */
+    #[Renderless]
     public function addCustomer(string $name, string $phone = '', string $type = 'individual'): array
     {
         if (! $this->user()->can('customers.manage')) {
@@ -194,12 +339,15 @@ class Terminal extends Component
 
     // ── Class sets ───────────────────────────────────────────────────────
 
-    public function classSets(?int $customerId = null): array
+    /** This session's class sets, the customer's own school first, priced at the till's price level. */
+    #[Renderless]
+    public function classSets(?int $customerId = null, ?string $level = null): array
     {
         $session = AcademicSession::query()->where('is_current', true)->first();
-        $level = $customerId ? (Customer::query()->find($customerId)?->price_level ?? PriceLevel::Retail) : PriceLevel::Retail;
+        $level = PriceLevel::tryFrom((string) $level)
+            ?? ($customerId ? (Customer::query()->find($customerId)?->price_level ?? PriceLevel::Retail) : PriceLevel::Retail);
 
-        return ClassSet::query()->with(['grade', 'school', 'items.variant.baseUnit'])
+        return ClassSet::query()->with(['grade', 'school', 'items.variant.baseUnit', 'items.variant.product.category'])
             ->where('is_active', true)
             ->when($session, fn ($q) => $q->where('academic_session_id', $session->id))
             ->get()
@@ -208,12 +356,19 @@ class Terminal extends Component
                 'id' => $set->id,
                 'title' => $set->title(),
                 'school' => $set->schoolName(),
+                'school_id' => $set->school_id,
                 'items' => $set->items->count(),
                 'optional' => $set->items->where('is_optional', true)->count(),
                 'total' => $set->total($level),
+                'pictures' => $set->items->take(4)->filter(fn ($item) => $item->variant?->product)->map(fn ($item) => [
+                    'image' => $item->variant->imageUrl(),
+                    'tone' => $item->variant->product->tone(),
+                    'initials' => $item->variant->product->initials(),
+                ])->values()->all(),
             ])->values()->all();
     }
 
+    #[Renderless]
     public function classSetLines(int $id): array
     {
         $set = ClassSet::query()->with(['grade', 'school', 'items.variant'])->find($id);
@@ -242,6 +397,7 @@ class Terminal extends Component
     // ── Returns ──────────────────────────────────────────────────────────
 
     /** An invoice to take items back from, with what's left of each line. */
+    #[Renderless]
     public function findSale(string $number): array
     {
         $number = Str::upper(trim($number));
@@ -283,6 +439,7 @@ class Terminal extends Component
     }
 
     /** What the return lines in the cart are worth, worked out exactly as the return will be. */
+    #[Renderless]
     public function returnValue(?int $saleId, array $lines, RecordSaleReturn $returns): array
     {
         try {
@@ -302,6 +459,7 @@ class Terminal extends Component
 
     // ── Held carts ───────────────────────────────────────────────────────
 
+    #[Renderless]
     public function heldSales(): array
     {
         return HeldSale::query()->with(['user', 'customer'])->latest()->get()->map(fn (HeldSale $held) => [
@@ -314,6 +472,7 @@ class Terminal extends Component
         ])->all();
     }
 
+    #[Renderless]
     public function hold(array $cart, string $label = '', string $total = '0'): array
     {
         $this->authorize('pos.access');
@@ -326,7 +485,7 @@ class Terminal extends Component
             'user_id' => $this->user()->id,
             'customer_id' => isset($cart['customer']['id']) && ! ($cart['customer']['is_walk_in'] ?? true) ? (int) $cart['customer']['id'] : null,
             'label' => mb_substr(trim($label), 0, 80) ?: null,
-            'cart' => ['lines' => array_values($lines), 'customer' => $cart['customer'] ?? null, 'discount' => (string) ($cart['discount'] ?? ''), 'taxRate' => (string) ($cart['taxRate'] ?? ''), 'note' => (string) ($cart['note'] ?? '')],
+            'cart' => ['lines' => array_values($lines), 'customer' => $cart['customer'] ?? null, 'level' => PriceLevel::tryFrom((string) ($cart['level'] ?? ''))?->value, 'discount' => (string) ($cart['discount'] ?? ''), 'taxRate' => (string) ($cart['taxRate'] ?? ''), 'note' => (string) ($cart['note'] ?? '')],
             'items_count' => count($lines),
             'total' => is_numeric($total) ? Decimal::round($total, 2) : 0,
         ]);
@@ -334,6 +493,7 @@ class Terminal extends Component
         return ['ok' => true, 'count' => HeldSale::query()->count()];
     }
 
+    #[Renderless]
     public function resume(int $id): array
     {
         $held = HeldSale::query()->find($id);
@@ -352,6 +512,7 @@ class Terminal extends Component
         return ['ok' => true, 'cart' => $cart, 'count' => HeldSale::query()->count()];
     }
 
+    #[Renderless]
     public function discardHeld(int $id): array
     {
         HeldSale::query()->whereKey($id)->delete();
@@ -367,6 +528,7 @@ class Terminal extends Component
      *
      * @param  list<string>  $permissions
      */
+    #[Renderless]
     public function approve(string $pin, array $permissions, ?string $discountPercent, PinApprovals $pins): array
     {
         $key = 'pos-pin:'.CurrentShop::id().':'.$this->user()->id;
@@ -401,6 +563,7 @@ class Terminal extends Component
     }
 
     /** @param  list<string>  $approvals  tokens from approve() */
+    #[Renderless]
     public function checkout(array $cart, array $approvals, Checkout $checkout): array
     {
         $this->authorize('pos.access');
@@ -413,6 +576,7 @@ class Terminal extends Component
         $validator = Validator::make($cart, [
             'uuid' => ['required', 'uuid'],
             'customer_id' => ['nullable', 'integer'],
+            'price_level' => ['nullable', Rule::enum(PriceLevel::class)],
             'lines' => ['array', 'max:300'],
             'lines.*.unit_id' => ['required', 'integer'],
             'lines.*.quantity' => ['required', 'numeric', 'gt:0', 'max:999999'],
@@ -526,7 +690,10 @@ class Terminal extends Component
 
         return view('livewire.shop.pos.terminal', [
             'shift' => $shift,
+            'user' => $user,
             'config' => $shift ? [
+                'categories' => $this->categoryChips(),
+                'levels' => collect(PriceLevel::cases())->map(fn (PriceLevel $level) => ['value' => $level->value, 'label' => $level->label()])->all(),
                 'walkIn' => $this->customerPayload(Customer::walkIn()),
                 'options' => Account::paymentOptions()->map(fn ($option) => [
                     'key' => $option['key'],

@@ -7,10 +7,13 @@
     content in <main>. The area name is part of the persist key, so moving to
     a different area (e.g. Super Admin → a shop) rebuilds the chrome.
 
-    Variables: $area (which sidebar menu to show), $title (page title).
+    Variables: $area (which sidebar menu to show), $title (page title),
+    $chrome (false: no header, sidebar or footer; the page draws its own top
+    bar and includes layouts.partials.notices itself. The till uses this).
 --}}
 @php
     $area = $area ?? 'dev';
+    $chrome = $chrome ?? true;
     $homeUrl = match ($area) {
         'admin' => route('admin.dashboard'),
         'shop' => route('shop.dashboard'),
@@ -25,7 +28,10 @@
     @include('layouts.partials.head', ['themeScript' => 'layout-default'])
 </head>
 
-<body>
+<body @class(['bd-bare' => ! $chrome])>
+    @unless ($chrome)
+        {{ $slot }}
+    @else
     @persist('header-'.$area)
         @include('layouts.partials.header', ['area' => $area, 'homeUrl' => $homeUrl])
     @endpersist
@@ -50,6 +56,7 @@
         </svg>
         <i class="ri-arrow-up-line fs-16 z-1 position-relative text-primary"></i>
     </div>
+    @endunless
 
     @livewireScripts
 </body>

@@ -8,6 +8,7 @@ use App\Http\Controllers\Shop\ImportTemplateController;
 use App\Http\Controllers\Shop\LabelSheetController;
 use App\Http\Controllers\Shop\LeaveImpersonationController;
 use App\Http\Controllers\Shop\PrintController;
+use App\Http\Controllers\Shop\ProductImageController;
 use App\Http\Controllers\Shop\ShopLogoutController;
 use App\Http\Controllers\Shop\StatementController;
 use App\Http\Controllers\ShopLogoController;
@@ -71,6 +72,10 @@ Route::prefix('shop/{shop}')->name('shop.')->middleware('shop')->group(function 
 
         Route::livewire('/', Shop\Dashboard::class)->name('dashboard');
         Route::livewire('account', Shop\Account::class)->name('account');
+
+        // Product pictures: every member sees them (the till shows them to cashiers).
+        Route::get('media/products/{product}/image', [ProductImageController::class, 'product'])->whereNumber('product')->name('media.product');
+        Route::get('media/variants/{variant}/image', [ProductImageController::class, 'variant'])->whereNumber('variant')->name('media.variant');
 
         // Selling: the till, shifts, sales and customer returns. Pages showing
         // documents check who may see them (own sales, or sales.view-all).

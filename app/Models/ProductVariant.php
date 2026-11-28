@@ -42,6 +42,14 @@ class ProductVariant extends Model
         return $this->belongsTo(Product::class);
     }
 
+    /** This variant's own picture, else the product's; null for the drawn stand-in. */
+    public function imageUrl(): ?string
+    {
+        return $this->image_path
+            ? route('shop.media.variant', ['variant' => $this->id, 'v' => substr(md5($this->image_path), 0, 10)])
+            : $this->product?->imageUrl();
+    }
+
     /** Base unit first, then packs from smallest to largest. */
     public function units(): HasMany
     {

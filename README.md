@@ -6,8 +6,8 @@ Built with Laravel 12, Livewire 4 and the Herozi admin template, on MySQL.
 
 ## What it does
 
-- **Point of sale:** barcode scanning, packs (dozen, ream, box), class sets, discounts with role limits and an admin PIN override, split payments (cash, card, bank transfer, on account), held carts, returns and exchanges, shifts with cash counts, 80 mm receipts and A4 invoices, WhatsApp sharing
-- **Catalog and stock:** items with variants (sizes, colours, rulings), Retail/Wholesale/School prices, generated SKUs and barcodes, labels, Excel import, adjustments and write-offs, weighted-average cost
+- **Point of sale:** a full-screen till with item pictures, category chips and class-set cards; barcode and ISBN scanning, a Retail / Wholesale / School price switch, packs (dozen, ream, box), class sets, discounts with role limits and an admin PIN override, split payments (cash, card, bank transfer, on account), held carts, returns and exchanges, shifts with cash counts, 80 mm receipts and A4 invoices, WhatsApp sharing
+- **Catalog and stock:** items with pictures (photo or phone camera; optional per variant) and variants (sizes, colours, rulings), Retail/Wholesale/School prices, generated SKUs and barcodes, labels, Excel import, adjustments and write-offs, weighted-average cost
 - **Schools:** class sets per school, class and session; quotations; orders delivered in parts
 - **Money:** Cash in Hand and bank accounts, customer and supplier ledgers, payments, purchase bills and returns, transfers, expenses
 - **Reports:** dashboard, sales, sales and profit by item, payment methods, profit and loss, receivable and payable aging, stock valuation, stock movement, reorder, cash and bank; Excel export and printing; customer and supplier statements

@@ -1,11 +1,17 @@
 /**
  * BookDepot till (point of sale).
  *
+ * Full screen: item pictures on the left (category chips, class sets, search
+ * and scanning), the sale on the right, and a payment panel over the sale.
  * The cart lives here in the browser, so scanning and typing never wait for
  * the server. The Livewire component App\Livewire\Shop\Pos\Terminal answers
- * questions (items, customers, class sets, invoices, held carts, PINs) and
- * checks the finished cart out; the server works every total out again and
- * refuses the sale if it differs.
+ * questions (the item grid, variants, scanned codes, customers, class sets,
+ * invoices, held carts, PINs) and checks the finished cart out; the server
+ * works every total out again and refuses the sale if it differs.
+ *
+ * Prices follow the Retail / Wholesale / School switch, which starts at the
+ * customer's own level; the server asks for approval when a level makes an
+ * item cheaper than the customer's own price.
  *
  * PosMath repeats App\Services\Sales\SaleMath step for step in whole paisa
  * (BigInt), so the till shows exactly what will be saved. Change both
@@ -138,7 +144,19 @@
         },
     };
 
-    window.BookDepot = Object.assign(window.BookDepot || {}, { PosMath });
+    /** Light / dark switch for pages without the app header (the till). Same storage as Herozi's own switch. */
+    const toggleTheme = () => {
+        const html = document.documentElement;
+        const next = html.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
+        html.setAttribute('data-bs-theme', next);
+        try {
+            sessionStorage.setItem('data-bs-theme', next);
+        } catch (e) {
+            // Not kept: the next page starts in the stored theme.
+        }
+    };
+
+    window.BookDepot = Object.assign(window.BookDepot || {}, { PosMath, toggleTheme });
 
     const uuid = () => (window.crypto?.randomUUID ? window.crypto.randomUUID()
         : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
@@ -148,6 +166,10 @@
     let keys = 0;
     const key = () => `k${Date.now().toString(36)}${(keys++).toString(36)}`;
     const toast = (message, type = 'success') => window.BookDepot?.toast?.({ message, type });
+    /** Touch screens: focusing the search box would pop the on-screen keyboard up. */
+    const touch = () => window.matchMedia?.('(pointer: coarse)').matches;
+    /** "1250.000" → "1,250" */
+    const count = (value) => Number(value).toLocaleString('en-US', { maximumFractionDigits: 3 });
 
     document.addEventListener('alpine:init', () => {
         window.Alpine.data('posTerminal', (config) => {
@@ -167,11 +189,13 @@
                 }
                 return wire;
             };
+            let gridRequest = 0;
 
             return {
             config,
             uuid: uuid(),
             customer: config.walkIn,
+            priceLevel: config.walkIn.level,
             lines: [],
             returns: [],
             returnSale: null,
@@ -188,9 +212,22 @@
             error: '',
             result: null,
             returnMode: false,
+            paying: false,
             held: config.held,
             modal: null,
-            calc: { rows: {}, items: 0, gross: 0n, subtotal: 0n, discount: 0n, tax: 0n, total: 0n, net: 0n, paid: 0n, credit: 0n, cash: 0n, remaining: 0n, change: 0n, error: '' },
+            // Worked out by recalc() (x-effect). A binding should read either calc or the cart, not both: Alpine may run
+            // it before recalc() and then not again, so whatever it needs from the cart is copied in here (empty, payCount…).
+            calc: { rows: {}, items: 0, gross: 0n, subtotal: 0n, discount: 0n, tax: 0n, total: 0n, net: 0n, paid: 0n, credit: 0n, cash: 0n, remaining: 0n, change: 0n, error: '', empty: true, exchange: false, payCount: 0 },
+
+            // The item grid
+            tab: 'all',
+            search: '',
+            items: [],
+            more: false,
+            page: 1,
+            gridBusy: false,
+            gridLoaded: null,
+            chooser: null,
 
             customerSearch: '',
             customerResults: [],
@@ -207,7 +244,6 @@
             pin: '',
             pinError: '',
             approval: null,
-            _layout: null,
             _returnTimer: null,
 
             /** The cart is kept in this browser tab's session storage, so a refresh doesn't lose it. */
@@ -216,7 +252,7 @@
             },
 
             persist() {
-                const state = { uuid: this.uuid, customer: this.customer, lines: this.lines, discountInput: this.discountInput, taxRate: this.taxRate, note: this.note };
+                const state = { uuid: this.uuid, customer: this.customer, priceLevel: this.priceLevel, lines: this.lines, discountInput: this.discountInput, taxRate: this.taxRate, note: this.note };
                 try {
                     if (this.lines.length && !this.result) {
                         sessionStorage.setItem(this.storageKey, JSON.stringify(state));
@@ -233,6 +269,7 @@
                     const state = JSON.parse(sessionStorage.getItem(this.storageKey) || 'null');
                     if (state?.lines?.length) {
                         Object.assign(this, { uuid: state.uuid, customer: state.customer, lines: state.lines, discountInput: state.discountInput || '', taxRate: state.taxRate || '', note: state.note || '' });
+                        this.priceLevel = state.priceLevel || state.customer?.level || 'retail';
                         this.showTax = this.taxRate !== '';
                     }
                 } catch (e) {
@@ -244,31 +281,15 @@
                 // Methods run from modals after they close, when Alpine's $root is gone; keep the till's own element.
                 root = this.$el;
                 this.restore();
-
-                // Full width: shrink Herozi's sidebar to icons while the till is open.
-                const html = document.documentElement;
-                this._layout = html.getAttribute('data-main-layout');
-                if (this._layout === 'vertical' && window.innerWidth >= 1200) {
-                    html.setAttribute('data-main-layout', 'small-icon');
-                }
-                this._restoreLayout = () => {
-                    if (this._layout && html.getAttribute('data-main-layout') !== this._layout) {
-                        html.setAttribute('data-main-layout', this._layout);
-                    }
-                    document.removeEventListener('livewire:navigating', this._restoreLayout);
-                };
-                document.addEventListener('livewire:navigating', this._restoreLayout);
-                this.$nextTick(() => this.focusSearch());
+                this.loadGrid();
+                this.loadSets();
+                this.focusSearch();
 
                 if (config.returnNumber) {
                     this.openReturn();
                     this.invoiceNumber = config.returnNumber;
                     this.findInvoice();
                 }
-            },
-
-            destroy() {
-                this._restoreLayout?.();
             },
 
             // ── Working out ──────────────────────────────────────────────
@@ -279,7 +300,7 @@
 
             listPrice(line) {
                 const prices = this.unitOf(line).prices;
-                return prices[this.customer.level] ?? prices.retail;
+                return prices[this.priceLevel] ?? prices.retail;
             },
 
             rateOf(line) {
@@ -337,11 +358,19 @@
                     change: remaining < 0n && net >= 0n ? -remaining : 0n,
                     over: remaining < 0n && (net < 0n || -remaining > cash),
                     error,
+                    empty: this.lines.length === 0 && this.returns.length === 0,
+                    exchange: this.lines.length > 0 && this.returns.length > 0,
+                    payCount: this.payments.length,
                 };
             },
 
             money(paisa, symbol = true) {
                 return PosMath.money(paisa, symbol);
+            },
+
+            /** A price as the server sends it ("855.00") → "Rs. 855". */
+            rs(value, symbol = true) {
+                return PosMath.money(PosMath.units(value, 2), symbol);
             },
 
             rowAmount(line) {
@@ -363,7 +392,7 @@
                 }
                 const wanted = this.lines.filter((other) => other.included && other.variant_id === line.variant_id)
                     .reduce((sum, other) => sum + (Number(other.quantity) || 0) * Number(this.unitOf(other).factor), 0);
-                return wanted > Number(line.on_hand) ? `Only ${Number(line.on_hand).toLocaleString('en-US')} ${line.base_short} in stock` : '';
+                return wanted > Number(line.on_hand) ? `Only ${count(line.on_hand)} ${line.base_short} in stock` : '';
             },
 
             methodOf(optionKey) {
@@ -386,6 +415,10 @@
                 return this.lines.length === 0 && this.returns.length === 0;
             },
 
+            get pieces() {
+                return this.lines.filter((line) => line.included).reduce((sum, line) => sum + (Number(line.quantity) || 0), 0);
+            },
+
             get discountPercent() {
                 const discount = Object.values(this.calc.rows).reduce((sum, row) => sum + row.discount, 0n) + this.calc.discount;
                 if (discount === 0n || this.calc.gross === 0n) {
@@ -394,9 +427,189 @@
                 return Number((discount * 10000n) / this.calc.gross) / 100;
             },
 
-            // ── Items ────────────────────────────────────────────────────
+            get levelLabel() {
+                return this.config.levels.find((level) => level.value === this.priceLevel)?.label ?? 'Retail';
+            },
 
-            add(line) {
+            get payLabel() {
+                if (this.calc.empty) {
+                    return 'Pay';
+                }
+                if (this.calc.net === 0n) {
+                    return 'Complete';
+                }
+                return (this.isRefund ? 'Pay back ' : 'Pay ') + PosMath.money(this.isRefund ? -this.calc.net : this.calc.net);
+            },
+
+            get completeLabel() {
+                if (this.isRefund) {
+                    return 'Complete refund';
+                }
+                return this.calc.exchange ? 'Complete exchange' : 'Complete sale';
+            },
+
+            qty(value) {
+                return count(value);
+            },
+
+            // ── The item grid ────────────────────────────────────────────
+
+            /** Sub-category chips for the chosen category. */
+            get subChips() {
+                const parent = this.config.categories.find((category) => category.id === this.tab || category.children.some((child) => child.id === this.tab));
+                return parent ? parent.children : [];
+            },
+
+            isChipActive(id) {
+                return this.tab === id || this.subChips.some((child) => child.id === this.tab) && this.config.categories.some((category) => category.id === id && category.children.some((child) => child.id === this.tab));
+            },
+
+            /** Class sets shown first under All: the chosen school's, or every set when there are only a few. */
+            get featuredSets() {
+                if (this.tab !== 'all' || this.search.trim() !== '') {
+                    return [];
+                }
+                if (this.customer.is_school) {
+                    return this.sets.filter((set) => set.school_id === this.customer.id);
+                }
+                return this.sets.length <= 6 ? this.sets : [];
+            },
+
+            setTab(tab) {
+                this.tab = tab;
+                if (tab === 'sets') {
+                    this.search = '';
+                    this.loadSets();
+                    return;
+                }
+                this.loadGrid();
+            },
+
+            async loadGrid(force = false) {
+                if (this.tab === 'sets') {
+                    return;
+                }
+                const state = `${this.tab}|${this.search.trim()}`;
+                if (!force && state === this.gridLoaded) {
+                    return;
+                }
+                const request = ++gridRequest;
+                this.gridBusy = true;
+                const response = await live().catalog(this.tab === 'all' ? null : this.tab, this.search, 1);
+                if (request !== gridRequest) {
+                    return;
+                }
+                this.items = response.items;
+                this.more = response.more;
+                this.page = 1;
+                this.gridBusy = false;
+                this.gridLoaded = state;
+                root.querySelector('.pos-grid-wrap')?.scrollTo({ top: 0 });
+            },
+
+            async loadMore() {
+                if (!this.more || this.gridBusy) {
+                    return;
+                }
+                const request = ++gridRequest;
+                this.gridBusy = true;
+                const response = await live().catalog(this.tab === 'all' ? null : this.tab, this.search, this.page + 1);
+                if (request !== gridRequest) {
+                    return;
+                }
+                this.items = [...this.items, ...response.items];
+                this.more = response.more;
+                this.page += 1;
+                this.gridBusy = false;
+            },
+
+            onGridScroll(event) {
+                const el = event.target;
+                if (el.scrollTop + el.clientHeight > el.scrollHeight - 400) {
+                    this.loadMore();
+                }
+            },
+
+            clearSearch() {
+                this.search = '';
+                this.loadGrid();
+            },
+
+            /** Enter in the search box: a scanned barcode, SKU or ISBN goes straight in the cart. */
+            async scan() {
+                const code = this.search.trim();
+                if (!code) {
+                    return;
+                }
+                const response = await live().scan(code);
+                if (response.ok) {
+                    this.search = '';
+                    this.add(response.line);
+                    this.loadGrid();
+                    return;
+                }
+                await this.loadGrid();
+                if (this.items.length === 1) {
+                    this.search = '';
+                    await this.tapItem(this.items[0], true);
+                    this.loadGrid();
+                } else if (!this.items.length) {
+                    toast(`No item matches “${code}”.`, 'warning');
+                    root.querySelector('.pos-search input')?.select();
+                }
+            },
+
+            async tapItem(item, fromKeyboard = false) {
+                if (item.line) {
+                    this.add(item.line, fromKeyboard);
+                    return;
+                }
+                this.chooser = { item, variants: [], busy: true };
+                this.modal = 'variants';
+                const variants = await live().productVariants(item.id);
+                if (variants.length === 1) {
+                    this.modal = null;
+                    this.chooser = null;
+                    this.add(variants[0], fromKeyboard);
+                    return;
+                }
+                this.chooser = { item, variants, busy: false };
+                this.$nextTick(() => root.querySelector('.pos-variant')?.focus());
+            },
+
+            chooseVariant(line) {
+                this.modal = null;
+                this.chooser = null;
+                this.add(line);
+            },
+
+            cardPrice(item) {
+                const price = item.prices[this.priceLevel] ?? item.prices.retail;
+                return (price.varies ? 'from ' : '') + this.rs(price.from);
+            },
+
+            linePrice(line) {
+                return this.rs(this.listPrice(line));
+            },
+
+            stockLabel(item) {
+                if (item.stock === null || item.stock === undefined) {
+                    return '';
+                }
+                return Number(item.stock) <= 0 ? 'Out of stock' : `${count(item.stock)} ${item.unit}`;
+            },
+
+            stockClass(item) {
+                if (Number(item.stock) <= 0) {
+                    return 'is-out';
+                }
+                return item.low ? 'is-low' : '';
+            },
+
+            // ── Items in the cart ────────────────────────────────────────
+
+            /** focus: put the cursor back in the search box (scanning, keyboard); taps on a touch screen leave it. */
+            add(line, focus = true) {
                 if (this.result) {
                     this.newSale();
                 }
@@ -411,11 +624,13 @@
                 } else {
                     const entry = {
                         ...line,
+                        units: line.units.map((unit) => ({ ...unit, prices: { ...unit.prices } })),
                         key: key(),
                         quantity: String(line.quantity ?? '1'),
                         discount: '',
                         price: '0',
                         custom: false,
+                        edit: false,
                         included: !line.optional,
                         class_set_id: line.class_set_id ?? null,
                         set_title: line.set_title ?? null,
@@ -426,7 +641,9 @@
                     this.flash(entry.key);
                 }
                 this.error = '';
-                this.$nextTick(() => this.focusSearch());
+                if (focus) {
+                    this.focusSearch();
+                }
             },
 
             flash(lineKey) {
@@ -456,24 +673,46 @@
 
             remove(index) {
                 this.lines.splice(index, 1);
-                this.focusSearch();
             },
 
-            setCustomer(customer) {
-                this.customer = customer;
+            /** Prices that weren't typed in follow the price level. */
+            reprice() {
                 this.lines.forEach((line) => {
                     if (!line.custom) {
                         line.price = this.listPrice(line);
                     }
                 });
+            },
+
+            setLevel(level) {
+                if (this.priceLevel === level) {
+                    return;
+                }
+                this.priceLevel = level;
+                this.reprice();
+                this.loadSets();
+                if (level !== this.customer.level) {
+                    toast(`${this.levelLabel} prices for this sale. If that's cheaper than ${this.customer.name}’s own, someone allowed to change prices approves it at Complete.`, 'info');
+                }
+            },
+
+            setCustomer(customer) {
+                this.customer = customer;
+                this.priceLevel = customer.level;
+                this.reprice();
                 if (customer.is_walk_in) {
                     this.credit = '';
                 }
                 this.modal = null;
+                this.loadSets();
                 this.focusSearch();
             },
 
-            focusSearch() {
+            /** force: F2 asks for it even on a touch screen. */
+            focusSearch(force = false) {
+                if (!force && touch()) {
+                    return;
+                }
                 this.$nextTick(() => root.querySelector('.pos-search input')?.focus());
             },
 
@@ -514,19 +753,21 @@
 
             // ── Class sets ───────────────────────────────────────────────
 
-            async openSets() {
-                this.modal = 'sets';
+            async loadSets() {
                 this.setsBusy = true;
-                this.sets = await live().classSets(this.customer.is_walk_in ? null : this.customer.id);
+                this.sets = await live().classSets(this.customer.is_walk_in ? null : this.customer.id, this.priceLevel);
                 this.setsBusy = false;
+            },
+
+            openSets() {
+                this.setTab('sets');
             },
 
             async loadSet(id) {
                 this.setsBusy = true;
                 const lines = await live().classSetLines(id);
                 this.setsBusy = false;
-                this.modal = null;
-                lines.forEach((line) => this.add(line));
+                lines.forEach((line) => this.add(line, false));
                 const optional = lines.filter((line) => line.optional).length;
                 toast(`Added ${lines.length} items` + (optional ? ` (${optional} optional, unticked)` : '') + '.');
             },
@@ -579,7 +820,8 @@
                 }
                 this.returnSale = { id: sale.id, number: sale.number };
                 this.customer = sale.customer;
-                this.lines.forEach((line) => { if (!line.custom) { line.price = this.listPrice(line); } });
+                this.priceLevel = sale.customer.level;
+                this.reprice();
                 picked.forEach((item) => {
                     const existing = this.returns.find((line) => line.sale_item_id === item.sale_item_id);
                     if (existing) {
@@ -603,10 +845,12 @@
                 this.focusSearch();
             },
 
+            /** Items back without a receipt are refunded at the customer's own price today. */
             addFreeReturn(line) {
-                const entry = { key: key(), unit_id: line.unit_id, units: line.units, name: line.name + (line.label ? ` — ${line.label}` : ''), quantity: '1', unit_price: '0' };
+                const entry = { key: key(), unit_id: line.unit_id, units: line.units, name: line.name + (line.label ? ` — ${line.label}` : ''), image: line.image, tone: line.tone, initials: line.initials, quantity: '1', unit_price: '0' };
                 entry.unit = this.unitOf(entry).name;
-                entry.unit_price = this.listPrice(entry);
+                const prices = this.unitOf(entry).prices;
+                entry.unit_price = prices[this.customer.level] ?? prices.retail;
                 this.returns.push(entry);
                 this.refreshReturns();
                 this.focusSearch();
@@ -639,6 +883,25 @@
             },
 
             // ── Payments ─────────────────────────────────────────────────
+
+            /** F9 or the Pay button: the payment panel, with the whole amount in cash to start from. */
+            pay() {
+                if (this.isEmpty) {
+                    this.error = 'Scan or tap an item to start a sale.';
+                    return;
+                }
+                this.error = '';
+                this.paying = true;
+                if (!this.payments.length && this.calc.credit === 0n && this.calc.net > 0n && this.cashOption) {
+                    this.payments.push({ option: this.cashOption.key, amount: PosMath.rupees(this.calc.net), reference: '' });
+                }
+                this.$nextTick(() => root.querySelector('[data-payment-amount]')?.select());
+            },
+
+            closePay() {
+                this.paying = false;
+                this.focusSearch();
+            },
 
             addPayment(option) {
                 const existing = this.payments.find((payment) => payment.option === option.key);
@@ -691,16 +954,6 @@
                 this.payments.splice(index, 1);
             },
 
-            focusPayment() {
-                if (this.isEmpty) {
-                    return;
-                }
-                if (!this.payments.length && this.calc.net > 0n && this.cashOption) {
-                    this.payments.push({ option: this.cashOption.key, amount: PosMath.rupees(this.calc.net), reference: '' });
-                }
-                this.$nextTick(() => root.querySelector('[data-payment-amount]')?.select());
-            },
-
             creditWarning() {
                 if (this.customer.is_walk_in || this.calc.credit === 0n || this.customer.credit_limit === null) {
                     return '';
@@ -720,6 +973,7 @@
                 return {
                     uuid: this.uuid,
                     customer_id: this.customer.is_walk_in ? null : this.customer.id,
+                    price_level: this.priceLevel,
                     lines: this.lines.filter((line) => line.included).map((line) => ({
                         unit_id: Number(line.unit_id),
                         quantity: normal(line.quantity),
@@ -748,7 +1002,7 @@
                 }
                 this.error = '';
                 if (this.isEmpty) {
-                    this.error = 'Scan or search an item to start a sale.';
+                    this.error = 'Scan or tap an item to start a sale.';
                     return;
                 }
                 if (this.returnValue.pending) {
@@ -772,10 +1026,12 @@
                 }
                 if (this.calc.remaining > 0n) {
                     this.error = `${PosMath.money(this.calc.remaining)} is still ${this.isRefund ? 'to pay back' : 'to pay'}.`;
+                    this.paying = true;
                     return;
                 }
                 if (this.calc.over) {
                     this.error = this.isRefund ? 'The refund is more than is due back.' : 'Only cash can be more than the bill (the rest is change).';
+                    this.paying = true;
                     return;
                 }
 
@@ -804,7 +1060,7 @@
                     this.lines.forEach((line) => {
                         const price = response.prices[line.unit_id];
                         if (price !== undefined) {
-                            this.unitOf(line).prices[this.customer.level] = price;
+                            this.unitOf(line).prices[this.priceLevel] = price;
                             if (!line.custom) {
                                 line.price = price;
                             }
@@ -837,12 +1093,17 @@
             finished(response) {
                 this.result = response;
                 this.customer = response.customer.is_walk_in ? response.customer : this.config.walkIn;
+                this.priceLevel = this.customer.level;
                 this.clearCart();
+                // Back to Walk-in prices (and the set totals with them).
+                this.loadSets();
                 const print = this.config.print;
                 const url = response.sale ? (print.after_sale === 'invoice' ? response.sale.invoice_url : response.sale.receipt_url) : response.return?.receipt_url;
                 if (print.auto_print && print.after_sale !== 'none' && url) {
                     this.printUrl(url);
                 }
+                // Stock changed: refresh the grid's counts.
+                this.loadGrid(true);
                 // Keep the search box focused: scanning the next item starts the next sale.
                 this.focusSearch();
             },
@@ -884,12 +1145,18 @@
                 this.showNote = false;
                 this.approvals = [];
                 this.error = '';
+                this.paying = false;
             },
 
             newSale() {
+                const switched = !this.customer.is_walk_in || this.priceLevel !== this.config.walkIn.level;
                 this.result = null;
                 this.customer = this.config.walkIn;
+                this.priceLevel = this.customer.level;
                 this.clearCart();
+                if (switched) {
+                    this.loadSets();
+                }
                 this.focusSearch();
             },
 
@@ -917,7 +1184,7 @@
             },
 
             async confirmHold() {
-                const response = await live().hold({ lines: this.lines, customer: this.customer, discount: this.discountInput, taxRate: this.taxRate, note: this.note }, this.holdLabel, PosMath.rupees(this.calc.total));
+                const response = await live().hold({ lines: this.lines, customer: this.customer, level: this.priceLevel, discount: this.discountInput, taxRate: this.taxRate, note: this.note }, this.holdLabel, PosMath.rupees(this.calc.total));
                 if (!response.ok) {
                     this.error = response.error;
                     return;
@@ -946,6 +1213,7 @@
                 this.newSale();
                 const cart = response.cart;
                 this.customer = cart.customer || this.config.walkIn;
+                this.priceLevel = cart.level || this.customer.level;
                 this.lines = (cart.lines || []).map((line) => ({ ...line, key: key() }));
                 this.discountInput = cart.discount || '';
                 this.taxRate = cart.taxRate || '';
@@ -953,6 +1221,7 @@
                 this.note = cart.note || '';
                 this.held = response.count;
                 this.modal = null;
+                this.loadSets();
             },
 
             async discardHeld(id) {
@@ -969,10 +1238,15 @@
             hotkey(event) {
                 if (event.key === 'Escape' && this.modal) {
                     this.modal = null;
+                    this.chooser = null;
                     this.focusSearch();
                     return;
                 }
                 if (this.modal) {
+                    return;
+                }
+                if (event.key === 'Escape' && this.paying) {
+                    this.closePay();
                     return;
                 }
                 if (this.result && event.key === 'Enter' && !event.target.matches('a, button')) {
@@ -986,11 +1260,11 @@
                     return;
                 }
                 const actions = {
-                    F2: () => this.focusSearch(),
+                    F2: () => this.focusSearch(true),
                     F4: () => this.openCustomer(),
                     F7: () => root.querySelectorAll('[data-qty]')[this.lines.length - 1]?.select(),
                     F8: () => this.openHold(),
-                    F9: () => this.focusPayment(),
+                    F9: () => this.pay(),
                 };
                 if (actions[event.key]) {
                     event.preventDefault();
@@ -998,6 +1272,10 @@
                 } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
                     event.preventDefault();
                     this.complete();
+                } else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey
+                    && !event.target.closest('input, textarea, select, [contenteditable]')) {
+                    // Typing (or a scanner) with nothing focused goes to the search box.
+                    root.querySelector('.pos-search input')?.focus();
                 }
             },
             };

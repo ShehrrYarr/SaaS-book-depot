@@ -4,3 +4,86 @@ Author: SRBThemes
 Version: 1.0.0
 File: Custom Css File
 */
+
+/* ── BookDepot: product pictures and their drawn stand-ins ─────────────────
+   <x-product-picture> on the app's pages, and the till (pos.js) both use
+   these classes. An item without a picture shows a "cover" in its
+   category's colour: initials when small, its name when large. */
+
+.bd-pic {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    overflow: hidden;
+    border-radius: .5rem;
+    background: var(--bs-tertiary-bg);
+}
+
+img.bd-pic {
+    object-fit: contain;
+    background: #fff;
+}
+
+.bd-pic-sm { width: 2.5rem; height: 2.5rem; font-size: .8rem; }
+.bd-pic-md { width: 3.5rem; height: 3.5rem; font-size: 1.05rem; }
+.bd-pic-lg { width: 100%; aspect-ratio: 4 / 3; container-type: inline-size; border-radius: .5rem; }
+
+.bd-standin {
+    color: #fff;
+    background: var(--bd-tone);
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: 700;
+    letter-spacing: .03em;
+    user-select: none;
+}
+
+.bd-standin.bd-pic-lg {
+    background: var(--bd-tone-soft);
+}
+
+.bd-standin-cover {
+    display: flex;
+    flex-direction: column;
+    height: 80%;
+    aspect-ratio: 3 / 4;
+    padding: 12% 9% 8% 15%;
+    background: var(--bd-tone);
+    border-radius: 2px 6px 6px 2px;
+    box-shadow: inset 7px 0 0 rgba(0, 0, 0, .22), 0 6px 14px rgba(0, 0, 0, .18);
+    text-align: left;
+}
+
+.bd-standin-cover::before {
+    content: "";
+    width: 45%;
+    height: 2px;
+    margin-bottom: 9%;
+    background: rgba(255, 255, 255, .6);
+}
+
+.bd-standin-title {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: clamp(.62rem, 5.4cqw, 1rem);
+    line-height: 1.25;
+    -webkit-line-clamp: 5;
+    -webkit-box-orient: vertical;
+}
+
+.bd-tone-1 { --bd-tone: #1c2e57; --bd-tone-soft: #e6eaf3; }
+.bd-tone-2 { --bd-tone: #8a3b2b; --bd-tone-soft: #f5e8e4; }
+.bd-tone-3 { --bd-tone: #2f5d50; --bd-tone-soft: #e3efea; }
+.bd-tone-4 { --bd-tone: #85561a; --bd-tone-soft: #f4ecdd; }
+.bd-tone-5 { --bd-tone: #4b3f72; --bd-tone-soft: #ece9f4; }
+.bd-tone-6 { --bd-tone: #22687a; --bd-tone-soft: #e1eff3; }
+.bd-tone-7 { --bd-tone: #6b2d4f; --bd-tone-soft: #f3e6ed; }
+.bd-tone-8 { --bd-tone: #4a5a2e; --bd-tone-soft: #edf0e3; }
+
+[data-bs-theme="dark"] .bd-standin.bd-pic-lg {
+    background: color-mix(in srgb, var(--bd-tone) 30%, var(--bs-body-bg));
+}
+
+[data-bs-theme="dark"] img.bd-pic {
+    background: #f4f4f4;
+}

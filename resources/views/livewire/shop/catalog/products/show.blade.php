@@ -160,6 +160,20 @@
             <div class="card">
                 <div class="card-header"><h5 class="card-title mb-0">Details</h5></div>
                 <div class="card-body">
+                    <div class="mx-auto mb-3" style="max-width: 18rem">
+                        <x-product-picture :product="$product" size="lg" class="border" />
+                    </div>
+                    @php($ownPictures = $product->variants->whereNotNull('image_path'))
+                    @if ($ownPictures->isNotEmpty())
+                        <div class="hstack flex-wrap justify-content-center gap-3 mb-3">
+                            @foreach ($ownPictures as $variant)
+                                <div class="text-center" wire:key="picture-{{ $variant->id }}">
+                                    <x-product-picture :product="$product" :variant="$variant" size="md" class="border" />
+                                    <div class="fs-11 text-muted mt-1">{{ $variant->label() }}</div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
                     <dl class="row mb-0 fs-13">
                         <dt class="col-5 text-muted fw-normal">Category</dt><dd class="col-7">{{ $product->category->fullName() }}</dd>
                         <dt class="col-5 text-muted fw-normal">Publisher / brand</dt><dd class="col-7">{{ $product->brand?->name ?? '—' }}</dd>

@@ -3,6 +3,7 @@
 namespace App\Services\Sales;
 
 use App\Enums\PaymentMethod;
+use App\Enums\PriceLevel;
 use App\Models\Account;
 use App\Models\Customer;
 use App\Models\ProductUnit;
@@ -28,14 +29,18 @@ use InvalidArgumentException;
  * Prices, discounts and tax are worked out again here (SaleMath); if the
  * till's total differs because a price changed, nothing is saved.
  *
- * Cart: uuid, customer_id, lines[unit_id, quantity, unit_price, list_price,
- * discount, class_set_id], discount, tax_rate, return_sale_id,
+ * Cart: uuid, customer_id, price_level, lines[unit_id, quantity, unit_price,
+ * list_price, discount, class_set_id], discount, tax_rate, return_sale_id,
  * returns[sale_item_id | unit_id + unit_price + list_price, quantity],
  * payments[option "accountId:method", amount, reference], credit,
  * expected_total (sale total − returns), note.
  *
+ * price_level is the till's Retail / Wholesale / School switch; it starts at
+ * the customer's own level. A level that makes any item cheaper than the
+ * customer's own prices counts as a price change.
+ *
  * When the cart needs more than the cashier's role allows (a changed price,
- * a discount over their limit, credit, a return), NeedsApproval says what;
+ * a cheaper price level, a discount over their limit, credit, a return), NeedsApproval says what;
  * the till asks for an approver's PIN and checks out again with them in the
  * Authority.
  */
@@ -62,7 +67,10 @@ final class Checkout
             throw new InvalidArgumentException('Enter a GST rate between 0 and 100%.');
         }
 
-        $lines = $this->saleLines($cart['lines'] ?? [], $customer, $taxRate);
+        $level = filled($cart['price_level'] ?? null)
+            ? (PriceLevel::tryFrom((string) $cart['price_level']) ?? throw new InvalidArgumentException('Choose Retail, Wholesale or School prices.'))
+            : $customer->price_level;
+        [$lines, $cheaperLevel] = $this->saleLines($cart['lines'] ?? [], $customer, $level, $taxRate);
         $returnSale = null;
         if (filled($cart['return_sale_id'] ?? null)) {
             $returnSale = Sale::query()->findOrFail((int) $cart['return_sale_id']);
@@ -89,10 +97,10 @@ final class Checkout
         $exchanged = Decimal::cmp($returnTotal, $saleTotal) < 0 ? $returnTotal : $saleTotal;
         $settlement = $this->settle($cart, $customer, Decimal::sub($saleTotal, $returnTotal));
 
-        $approvers = $this->checkAuthority($authority, $lines, $returnLines, $math, $customer, $settlement);
+        $approvers = $this->checkAuthority($authority, $lines, $returnLines, $math, $customer, $settlement, $cheaperLevel ? $level : null);
 
         try {
-            $result = DB::transaction(function () use ($customer, $lines, $cart, $taxRate, $shift, $uuid, $returnSale, $returnLines, $exchanged, $settlement) {
+            $result = DB::transaction(function () use ($customer, $lines, $cart, $taxRate, $shift, $uuid, $returnSale, $returnLines, $exchanged, $settlement, $level) {
                 // Lock every item involved in id order up front: the return brings stock in and the sale takes it out.
                 $variantIds = ProductUnit::query()->whereKey(collect($lines)->pluck('product_unit_id')->merge(collect($returnLines)->pluck('product_unit_id'))->filter())
                     ->pluck('variant_id');
@@ -109,7 +117,7 @@ final class Checkout
                 $sale = $lines === [] ? null : $this->sales->handle(
                     $customer, $lines, Decimal::round($cart['discount'] ?? '0', 2), $taxRate,
                     payments: $settlement['payments'], shift: $shift, tendered: $settlement['tendered'], change: $settlement['change'],
-                    exchangeCredit: $exchanged, clientUuid: $uuid !== '' ? $uuid : null, note: $note,
+                    exchangeCredit: $exchanged, clientUuid: $uuid !== '' ? $uuid : null, note: $note, priceLevel: $level,
                 );
 
                 if ($sale && $return) {
@@ -123,7 +131,7 @@ final class Checkout
             return $this->alreadyDone($uuid) ?? throw $e;
         }
 
-        $this->audit($result['sale'], $lines, $math, $approvers);
+        $this->audit($result['sale'], $lines, $math, $approvers, $level !== $customer->price_level ? $customer : null);
 
         return $result;
     }
@@ -145,13 +153,20 @@ final class Checkout
         return $return ? ['sale' => null, 'return' => $return, 'change' => '0'] : null;
     }
 
-    /** The cart's lines with today's prices at the customer's level, and the tax rate each pays. */
-    private function saleLines(array $cartLines, Customer $customer, ?string $taxRate): array
+    /**
+     * The cart's lines with today's prices at the chosen level, and the tax
+     * rate each pays; and whether that level makes anything cheaper than the
+     * customer's own prices.
+     *
+     * @return array{0: list<array<string, mixed>>, 1: bool}
+     */
+    private function saleLines(array $cartLines, Customer $customer, PriceLevel $level, ?string $taxRate): array
     {
         $units = ProductUnit::query()->with(['variant.product'])->whereKey(collect($cartLines)->pluck('unit_id'))->get()->keyBy('id');
 
         $lines = [];
         $changed = [];
+        $cheaper = false;
         foreach ($cartLines as $line) {
             $unit = $units[(int) ($line['unit_id'] ?? 0)] ?? throw new InvalidArgumentException('An item in the cart no longer exists.');
             if (! $unit->variant->is_active || ! $unit->variant->product->is_active) {
@@ -167,9 +182,12 @@ final class Checkout
                 throw new InvalidArgumentException("Check the discount on {$unit->variant->displayName()}.");
             }
 
-            $listPrice = $unit->priceFor($customer->price_level);
+            $listPrice = $unit->priceFor($level);
             if (isset($line['list_price']) && Decimal::cmp($line['list_price'], $listPrice) !== 0) {
                 $changed[$unit->id] = Decimal::round($listPrice, 2);
+            }
+            if ($level !== $customer->price_level && Decimal::cmp($listPrice, $unit->priceFor($customer->price_level)) < 0) {
+                $cheaper = true;
             }
 
             $lines[] = [
@@ -187,7 +205,7 @@ final class Checkout
             throw new PricesChanged($changed);
         }
 
-        return $lines;
+        return [$lines, $cheaper];
     }
 
     private function returnLines(array $cartReturns, Customer $customer): array
@@ -307,7 +325,7 @@ final class Checkout
      *
      * @throws NeedsApproval
      */
-    private function checkAuthority(Authority $authority, array $lines, array $returnLines, ?array $math, Customer $customer, array $settlement): array
+    private function checkAuthority(Authority $authority, array $lines, array $returnLines, ?array $math, Customer $customer, array $settlement, ?PriceLevel $cheaperLevel = null): array
     {
         $needed = [];
         $approvers = [];
@@ -322,8 +340,15 @@ final class Checkout
 
         $changedPrices = collect($lines)->filter(fn ($line) => Decimal::cmp($line['unit_price'], $line['list_price']) !== 0)->count()
             + collect($returnLines)->filter(fn ($line) => isset($line['list_price']) && Decimal::cmp($line['unit_price'], $line['list_price']) !== 0)->count();
+        $reasons = [];
+        if ($cheaperLevel) {
+            $reasons[] = "{$cheaperLevel->label()} prices for {$customer->name} (their own: {$customer->price_level->label()})";
+        }
         if ($changedPrices > 0) {
-            $check('pos.override-price', $changedPrices === 1 ? 'A changed price' : "{$changedPrices} changed prices");
+            $reasons[] = $changedPrices === 1 ? 'A changed price' : "{$changedPrices} changed prices";
+        }
+        if ($reasons !== []) {
+            $check('pos.override-price', implode('; ', $reasons));
         }
 
         $percent = null;
@@ -355,7 +380,8 @@ final class Checkout
         return $approvers;
     }
 
-    private function audit(?Sale $sale, array $lines, ?array $math, array $approvers): void
+    /** $levelChangedFor: the customer, when the sale used another price level than theirs. */
+    private function audit(?Sale $sale, array $lines, ?array $math, array $approvers, ?Customer $levelChangedFor = null): void
     {
         if (! $sale) {
             if ($approvers) {
@@ -378,7 +404,12 @@ final class Checkout
             Audit::record('sale.discount', "{$sale->number}: discount ".money($discount).' on '.money($math['gross']).($approvedBy ? "; approved by {$approvedBy}" : ''), $sale,
                 ['discount' => $discount, 'gross' => $math['gross']]);
         }
-        if ($approvers && $changed->isEmpty() && ! Decimal::isPositive($discount)) {
+        if ($levelChangedFor) {
+            Audit::record('sale.price_level', "{$sale->number}: sold at {$sale->price_level->label()} prices to {$levelChangedFor->name} (their own: {$levelChangedFor->price_level->label()})"
+                .(isset($approvers['pos.override-price']) ? "; approved by {$approvers['pos.override-price']->name}" : ''), $sale,
+                ['level' => $sale->price_level->value, 'customer_level' => $levelChangedFor->price_level->value]);
+        }
+        if ($approvers && $changed->isEmpty() && ! Decimal::isPositive($discount) && ! $levelChangedFor) {
             Audit::record('pos.approved', "{$sale->number}: approved by {$approvedBy}", $sale, ['approved' => array_keys($approvers)]);
         }
     }

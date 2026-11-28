@@ -3,7 +3,7 @@
 A multi-tenant SaaS for Pakistani book depots and school suppliers. It covers a per-shop POS, inventory, school orders, ledgers and reports. It's built on Laravel 12 and the Herozi template, and pages switch without full reloads (Livewire `wire:navigate`).
 
 - **Agreed:** 2026-11-26, from the original build specification plus a 7-round Q&A.
-- **Status:** Phase 6 (hardening & handover) finished 2026-11-28: all six planned phases are built. Phase 7 (the landing page and demo site, decisions 85–91) was added and finished the same day. Next: your review, then the items in §6 (Still open) before going live. Setup is in the [README](../README.md); going live is in [DEPLOYMENT.md](DEPLOYMENT.md).
+- **Status:** Phase 6 (hardening & handover) finished 2026-11-28: all six planned phases are built. Phase 7 (the landing page and demo site, decisions 85–91) was added and finished the same day, and Phase 8 (product pictures and the picture till, decisions 92–98) after it. Next: your review, then the items in §6 (Still open) before going live. Setup is in the [README](../README.md); going live is in [DEPLOYMENT.md](DEPLOYMENT.md).
 - **Precedence:** this file is the source of truth. Where it differs from the original spec, this file wins.
 
 ---
@@ -208,6 +208,16 @@ Chosen while building Phase 6:
 90. **What demo visitors can do:** use the shop as its staff would (sell, add products, take payments, run reports). Turned off, so no visitor locks out the rest: changing passwords, PINs or profiles, staff accounts, roles, and shop and print settings. A banner on every page says it's the demo, when it resets and, for staff who'll need it, the manager's PIN (1234).
 91. **Nightly rebuild:** at 03:00 (`BOOKDEPOT_DEMO_RESET_TIME`) the demo site wipes its database and builds the demo shops again (`bookdepot:demo-reset`, about a minute, behind the "back in a minute" page). It refuses unless demo mode is on and every shop in the database is a demo shop. The demo site makes no backups and has no Super Admin.
 
+**Product pictures and the picture till (Phase 8, agreed 2026-11-28)**
+
+92. **Pictures are optional.** Every item can have one, and a variant can have its own where it looks different (the red pen); a variant without one shows the item's. An item without a picture shows a drawn stand-in: a cover in its top category's colour with its name (its initials when small). Imports and existing items keep working without pictures.
+93. **Where pictures come from:** a file on the computer, or the phone's camera (the same button on a phone). The browser shrinks a photo before sending it, and the server redraws it as a WebP at most 800 px on the long side, the right way up and without location or camera data. Pictures are private to the shop: they're served only to its own signed-in staff.
+94. **The till is full screen** (no side menu): a back arrow, the shop and shift, Return, Held, Sales, Shift, full screen, light/dark and the account menu across the top. Left: scan or search, category chips (sub-categories under their parent) and a grid of picture cards with price and stock. Right: the sale (customer, compact lines, totals) and a payment panel that slides over it (F9).
+95. **Class sets replace "Deals":** a green **Class sets** chip lists this session's sets as picture cards (a collage of their items); a tap adds the whole set. Under **All** they come first when they're the chosen school's, or when the shop has six or fewer.
+96. **Retail / Wholesale / School switch** on each sale: it starts at the customer's own level and the cashier can change it. A level that makes any item cheaper than the customer's own price needs someone allowed to *change item prices at the till* (a PIN when the cashier isn't); the sale records the level used and the activity log notes it.
+97. **Scanning:** a barcode, SKU or ISBN in the search box (or typed with nothing selected, as a scanner does) goes straight in the cart; anything else narrows the grid. An item with sizes or colours opens a chooser with each variant's picture, price and stock.
+98. **Demo pictures** are drawn (SVG) for the demo shops' made-up items; the nightly demo rebuild clears visitors' uploads with the rest.
+
 ---
 
 ## 4. Technical approach
@@ -288,6 +298,10 @@ Chosen while building Phase 6:
   - A new action that changes someone's sign-in or access, or the shop's own settings, starts with `if (Demo::refuses($this)) { return; }` (`App\Support\Demo`), so the public demo stays usable for everyone.
   - The landing page (`resources/views/landing.blade.php`, `public/landing/`) is standalone: no Herozi, Livewire or build step. Its copy describes real features only; when a feature it mentions changes, the page changes with it.
   - New demo shops go in both `DemoShopsSeeder` and `Demo::SHOPS`, or the nightly rebuild refuses to run.
+- **Phase 8 rules every later change follows:**
+  - Pictures go through `App\Services\Catalog\ProductImages` (uploads are redrawn as WebP; only code-drawn SVGs are stored as SVG) and are shown with `<x-product-picture>` (or the same `bd-standin` markup in pos.js). Deleting an item or variant deletes its picture files.
+  - Till methods that only answer the browser's questions are `#[Renderless]`. In pos.js a binding reads either the cart or `calc`, never both: Alpine can run it before `recalc()` and not again, so anything it needs from the cart is copied into `calc` (`empty`, `payCount`…).
+  - A `d-flex`/`d-block` class (Bootstrap's `!important`) on an element with `x-show` keeps it visible; put `x-show` on a wrapper instead.
 - **Packages:** `livewire/livewire` 4.4 and `spatie/laravel-permission` 6.25 (teams = shops); `picqer/php-barcode-generator` 3.3 (label barcodes as SVG) and `openspout/openspout` 4.28 (Excel/CSV import and the template; lighter than `maatwebsite/excel`). The audit trail (`audit_logs` table) and impersonation are small in-house pieces instead of `spatie/laravel-activitylog` and `lab404/laravel-impersonate`, since the needs are narrow.
 
 ---
@@ -305,6 +319,7 @@ Each phase ends with something you can click through and test, plus a git commit
 | 5 · Dashboards & reports | Shop dashboard KPIs and charts; Super Admin charts; every report listed in §2 | Dashboard figures match the ledgers |
 | 6 · Hardening & handover | Audit review; indexes and performance; VPS deployment guide (Nginx, PHP-FPM, MySQL, Supervisor queue worker, scheduler cron, SSL, backups); setup instructions and test credentials | A fresh install from the README works |
 | 7 · Landing page & demo site | Public landing page with the roles and a WhatsApp button; "Find your shop" moved to `/login`; demo mode (one-click sign-in per role, lock-out changes turned off, banner, nightly rebuild); demo site guide | Open the landing page, press **Try as Cashier** and sell from the demo shop |
+| 8 · Pictures & picture till | Item and variant pictures (upload or camera, shrunk, private per shop) with drawn stand-ins; full-screen till with category chips, picture grid, class-set cards, variant chooser, compact sale panel, payment panel and the Retail / Wholesale / School switch; drawn demo pictures | Add a photo to an item, then sell it from the picture grid at Wholesale prices |
 
 ---
 

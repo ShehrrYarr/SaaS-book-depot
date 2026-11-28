@@ -310,7 +310,7 @@ Check it with `php artisan schedule:list`.
 | What | Where | How |
 |---|---|---|
 | The database (every shop's data) | MySQL | `bookdepot:backup` every night, into `storage/app/backups` |
-| Uploaded shop logos | `storage/app/private` | Copy off the server (below) |
+| Uploaded shop logos and product pictures | `storage/app/private` (pictures in `product-images/`) | Copy off the server (below) |
 | `.env` (holds `APP_KEY`) | `/var/www/bookdepot/.env` | Keep a copy off the server; it rarely changes |
 
 The nightly backup is a gzipped `mysqldump` (consistent, without locking the tables), named like `bookdepot-2026-11-28-023000.sql.gz`. Backups older than `BACKUP_KEEP_DAYS` are removed, but the newest is always kept. Run one by hand any time:
