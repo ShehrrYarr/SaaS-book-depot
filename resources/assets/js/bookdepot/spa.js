@@ -320,6 +320,71 @@
     }
 
     /* ------------------------------------------------------------------ *
+     * Sidebar: its own scrollbar
+     * ------------------------------------------------------------------ */
+
+    /** Layouts where the menu scrolls inside a full-height sidebar; the others show submenus as pop-outs. */
+    const SCROLLING_LAYOUTS = ['vertical', 'two-column'];
+
+    /**
+     * Give the desktop sidebar menu a SimpleBar scrollbar in the full-height
+     * layouts, and take it off again in the others: SimpleBar hides whatever
+     * overflows the menu, which would clip their pop-out submenus.
+     *
+     * Herozi only did this on the first page load, so a sidebar that
+     * wire:navigate draws later (leaving the full-screen till, which has none)
+     * couldn't scroll. This runs on every page and whenever the layout changes,
+     * and does nothing when the sidebar is already right. Returns true when it
+     * has just set up a scrollbar.
+     */
+    function syncSidebarScroll() {
+        const menu = document.getElementById('sidebarMenu');
+        if (!menu || !window.SimpleBar) {
+            return false;
+        }
+        const instance = SimpleBar.instances.get(menu);
+        const wanted = SCROLLING_LAYOUTS.includes(mainLayout());
+
+        if (wanted && !instance) {
+            menu.classList.add('simplebar');
+            // Reuses SimpleBar markup the element may still have. Livewire keeps the
+            // scroll position of elements marked wire:navigate:scroll across page switches.
+            new SimpleBar(menu).getScrollElement()?.setAttribute('wire:navigate:scroll', '');
+            return true;
+        }
+        if (!wanted && (instance || menu.querySelector(':scope > .simplebar-wrapper'))) {
+            instance?.unMount();
+            // Put the menu back as it was: SimpleBar leaves its wrappers behind,
+            // and its data-simplebar attribute would start it again the next
+            // time the element is moved (as @persist does on every page switch).
+            const content = menu.querySelector('.simplebar-content');
+            if (content) {
+                menu.replaceChildren(...content.childNodes);
+            }
+            menu.classList.remove('simplebar');
+            menu.removeAttribute('data-simplebar');
+        }
+        return false;
+    }
+
+    /** Collapsing the sidebar, the theme settings and resizing the window all change data-main-layout. */
+    function watchSidebarLayout() {
+        let queued = false;
+        new MutationObserver(() => {
+            if (queued) {
+                return;
+            }
+            queued = true;
+            requestAnimationFrame(() => {
+                queued = false;
+                syncSidebarScroll();
+            });
+        }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-main-layout'] });
+    }
+
+    BookDepot.syncSidebarScroll = syncSidebarScroll;
+
+    /* ------------------------------------------------------------------ *
      * Header and other persistent controls (delegated, bound once)
      * ------------------------------------------------------------------ */
 
@@ -546,11 +611,12 @@
         readyBodies.add(document.body);
 
         syncActiveMenu();
+        const newScrollbar = syncSidebarScroll();
         initPageWidgets();
 
-        if (firstPage) {
+        // A sidebar that was kept from the last page stays where it was scrolled to.
+        if (firstPage || newScrollbar) {
             firstPage = false;
-            // Herozi's layout.js wraps the sidebar in SimpleBar ~100ms after load.
             setTimeout(scrollActiveMenuIntoView, 300);
         }
     }
@@ -564,6 +630,7 @@
     window.addEventListener('scroll', updateScrollProgress, { passive: true });
     guardHtmlAttributes();
     watchThemeChanges();
+    watchSidebarLayout();
 
     document.addEventListener('DOMContentLoaded', onPageReady);
     // Deferred to a microtask so guardHtmlAttributes() has restored Herozi's

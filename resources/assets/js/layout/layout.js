@@ -116,71 +116,35 @@ function updateLayout() {
     }, 100);
   }
 
-  // Function to remove SimpleBar completely
+  // BookDepot: the sidebar's scrollbar (SimpleBar) is set up and taken down by
+  // spa.js (BookDepot.syncSidebarScroll), which also does it for a sidebar
+  // drawn after wire:navigate, never twice, and unwraps it properly for the
+  // collapsed layouts so their pop-out submenus aren't clipped.
   function removeSimpleBarCompletely() {
-    setTimeout(() => {
-      const element = document.getElementById('sidebarMenu');
-
-      if (element && element.classList.contains('simplebar')) {
-        //   // Unmount the SimpleBar instance if it's there
-        if (window.SimpleBar) {
-          const simpleBarInstance = SimpleBar.instances.get(element);
-          if (simpleBarInstance) {
-            simpleBarInstance.unMount();  // Unmount and remove the instance
-            const allMenus = document.getElementById('all-menu-items');
-            if (allMenus) {
-              element.innerHTML = allMenus.parentElement.innerHTML;
-            }
-            dropdownInit();
-          }
-        }
-      }
-    }, 500);
+    setTimeout(() => window.BookDepot?.syncSidebarScroll?.(), 0);
   }
 
-  // Function to initialize SimpleBar
   function initSimpleBar() {
-    setTimeout(() => {
-      const sidebarMenu = document.getElementById('sidebarMenu');
-
-      // Check if SimpleBar is already applied
-      if (sidebarMenu) {
-        const allMenus = document.getElementById('all-menu-items');
-        if (allMenus) {
-          sidebarMenu.innerHTML = allMenus.parentElement.innerHTML;
-        }
-        // Add 'simplebar' class to initialize it
-        sidebarMenu.classList.add('simplebar');
-
-        // Initialize SimpleBar for custom scrolling
-        if (window.SimpleBar) {
-          new SimpleBar(sidebarMenu);  // Initialize a new SimpleBar instance
-          dropdownInit();
-        }
-      }
-    }, 100);
+    setTimeout(() => window.BookDepot?.syncSidebarScroll?.(), 100);
   }
 
-  setTimeout(() => {
-    const sidebarToggle = document.querySelector(".sidebar-toggle");
-    const smallScreenHorizontalToggle = document.querySelector(".small-screen-horizontal-toggle");
-    const htmlElement = document.documentElement;
-    const appSidebar = document.querySelector(".app-sidebar");
-    const horizontalOverlay = document.querySelector(".horizontal-overlay");
-
-    // Handle sidebar toggle click
-    sidebarToggle?.addEventListener("click", () => {
-      const currentState = htmlElement.getAttribute("data-main-layout");
+  // BookDepot: delegated rather than bound to the buttons once on load, so they
+  // also work in a header drawn later by wire:navigate (e.g. after leaving the
+  // full-screen till, which has no header).
+  document.addEventListener("click", (event) => {
+    // Collapse or expand the sidebar
+    if (event.target.closest(".sidebar-toggle")) {
+      const currentState = document.documentElement.getAttribute("data-main-layout");
       const newState = currentState === "small-icon" ? "vertical" : "small-icon";
       saveSetting("data-main-layout", newState);
-    });
+    }
 
-    // Handle sidebar toggle click
-    smallScreenHorizontalToggle?.addEventListener("click", () => {
-      appSidebar.classList.toggle("show");
-      horizontalOverlay.classList.toggle("show");
-    });
-  }, 100);
+    // Show or hide the menu on small screens (horizontal layout)
+    if (event.target.closest(".small-screen-horizontal-toggle")) {
+      document.querySelector(".app-sidebar")?.classList.toggle("show");
+      document.querySelector(".horizontal-overlay")?.classList.toggle("show");
+    }
+  });
 
   // Function to save a setting to sessionStorage and apply it to the DOM
   function saveSetting(attribute, value) {
