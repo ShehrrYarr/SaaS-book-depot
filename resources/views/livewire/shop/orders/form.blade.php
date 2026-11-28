@@ -148,7 +148,6 @@
                 <div class="hstack gap-2 justify-content-end">
                     <a href="{{ $cancelUrl }}" wire:navigate class="btn btn-light">Cancel</a>
                     <button type="submit" class="btn btn-primary" @disabled(empty($lines)) wire:loading.attr="disabled" wire:target="save">
-                        <span wire:loading wire:target="save" class="spinner-border spinner-border-sm me-1" role="status"></span>
                         Save {{ $kind === 'quotation' ? 'quotation' : 'order' }}
                     </button>
                 </div>

@@ -135,7 +135,6 @@
                             <button type="button" class="btn btn-light" wire:click="startOver">Start over</button>
                             <button type="button" class="btn btn-primary" wire:click="runImport" wire:loading.attr="disabled" wire:target="runImport"
                                     @disabled($summary['creates'] + $summary['updates'] === 0)>
-                                <span wire:loading wire:target="runImport" class="spinner-border spinner-border-sm me-1" role="status"></span>
                                 Import {{ $summary['creates'] }} {{ Str::plural('item', $summary['creates']) }}@if ($summary['updates']) and {{ $summary['updates'] }} price {{ Str::plural('update', $summary['updates']) }}@endif
                             </button>
                         </div>

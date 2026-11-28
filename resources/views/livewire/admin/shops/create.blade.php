@@ -116,7 +116,6 @@
                 <div class="hstack gap-2 justify-content-end">
                     <a href="{{ route('admin.shops.index') }}" wire:navigate class="btn btn-light">Cancel</a>
                     <button type="submit" class="btn btn-primary" wire:loading.attr="disabled" wire:target="save, logo">
-                        <span wire:loading wire:target="save" class="spinner-border spinner-border-sm me-1" role="status"></span>
                         Create shop
                     </button>
                 </div>

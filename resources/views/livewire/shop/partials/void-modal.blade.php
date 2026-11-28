@@ -27,7 +27,7 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-light" wire:click="closeVoid">Keep it</button>
                 <button type="submit" class="btn btn-danger" wire:loading.attr="disabled" wire:target="void">
-                    <span wire:loading wire:target="void" class="spinner-border spinner-border-sm me-1" role="status"></span>Void {{ $number }}
+                    Void {{ $number }}
                 </button>
             </div>
         </form>

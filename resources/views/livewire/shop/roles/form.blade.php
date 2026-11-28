@@ -47,7 +47,6 @@
                     <div class="hstack gap-2 justify-content-end">
                         <a href="{{ route('shop.roles.index') }}" wire:navigate class="btn btn-light">Cancel</a>
                         <button type="submit" class="btn btn-primary" wire:loading.attr="disabled" wire:target="save">
-                            <span wire:loading wire:target="save" class="spinner-border spinner-border-sm me-1" role="status"></span>
                             Save role
                         </button>
                     </div>

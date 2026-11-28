@@ -73,7 +73,6 @@
                 </div>
 
                 <button type="submit" class="btn btn-primary w-100" wire:loading.attr="disabled">
-                    <span wire:loading wire:target="login" class="spinner-border spinner-border-sm me-2" role="status"></span>
                     Sign in
                 </button>
             </form>

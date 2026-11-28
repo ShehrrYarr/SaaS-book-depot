@@ -34,7 +34,6 @@
                 @error('code') <div class="invalid-feedback">{{ $message }}</div> @enderror
             </div>
             <button type="submit" class="btn btn-primary btn-lg w-100" wire:loading.attr="disabled">
-                <span wire:loading wire:target="find" class="spinner-border spinner-border-sm me-2" role="status"></span>
                 Continue
             </button>
         </form>

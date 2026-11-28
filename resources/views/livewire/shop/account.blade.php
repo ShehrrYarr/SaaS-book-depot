@@ -35,7 +35,6 @@
                             <x-form.input name="password_confirmation" label="Repeat new password" type="password" required autocomplete="new-password" />
                             <div class="text-end">
                                 <button type="submit" class="btn btn-primary" wire:loading.attr="disabled" wire:target="changePassword">
-                                    <span wire:loading wire:target="changePassword" class="spinner-border spinner-border-sm me-1" role="status"></span>
                                     Change password
                                 </button>
                             </div>

@@ -87,3 +87,69 @@ img.bd-pic {
 [data-bs-theme="dark"] img.bd-pic {
     background: #f4f4f4;
 }
+
+/* ── BookDepot: busy buttons and links ──────────────────────────────────────
+   resources/assets/js/bookdepot/busy.js sets data-busy on whatever was
+   pressed while it waits, and adds Herozi's spinner parts (.bd-busy-part).
+   text: soft colour, ring and "Please wait…" in place of the label.
+   icon: the ring in place of the icon, same size.
+   link: the link's icon spins, or a small ring after its text. */
+
+[data-busy] { cursor: progress; }
+
+.btn[data-busy] {
+    box-shadow: none;
+    opacity: 1 !important;
+    transition: none;  /* change at once, so the press shows */
+}
+
+.btn[data-busy="text"] {
+    font-size: 0 !important;  /* hides the label's text; the parts carry their own size */
+    gap: 0 !important;
+}
+
+.btn[data-busy="text"] > :not(.bd-busy-part) { display: none !important; }
+.btn[data-busy="text"] > .spinner-border.bd-busy-part { vertical-align: -.125em; }
+
+/* :root .btn: outranks Herozi's theme-colour rules (:root[data-theme-color=…] .btn-primary). */
+@each $name in primary, secondary, success, danger, warning, info, dark {
+    :root .btn.btn-#{$name}[data-busy="text"],
+    :root .btn.btn-outline-#{$name}[data-busy="text"],
+    :root .btn.btn-light-#{$name}[data-busy="text"] {
+        --bs-btn-color: var(--bs-#{$name});
+        --bs-btn-bg: var(--bs-#{$name}-bg-subtle);
+        --bs-btn-border-color: var(--bs-#{$name}-bg-subtle);
+        --bs-btn-hover-color: var(--bs-#{$name});
+        --bs-btn-hover-bg: var(--bs-#{$name}-bg-subtle);
+        --bs-btn-hover-border-color: var(--bs-#{$name}-bg-subtle);
+        --bs-btn-active-color: var(--bs-#{$name});
+        --bs-btn-active-bg: var(--bs-#{$name}-bg-subtle);
+        --bs-btn-active-border-color: var(--bs-#{$name}-bg-subtle);
+        --bs-btn-disabled-color: var(--bs-#{$name});
+        --bs-btn-disabled-bg: var(--bs-#{$name}-bg-subtle);
+        --bs-btn-disabled-border-color: var(--bs-#{$name}-bg-subtle);
+    }
+}
+
+[data-busy="icon"] {
+    position: relative;
+    color: transparent !important;
+}
+
+[data-busy="icon"] > :not(.bd-busy-part) { visibility: hidden; }
+
+[data-busy="icon"] > .spinner-border.bd-busy-part {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+}
+
+[data-busy="link"] :is(i, svg):has(+ .bd-busy-part) { display: none !important; }
+
+.bd-busy-inline {
+    width: 1em;
+    height: 1em;
+    border-width: .15em;
+    vertical-align: -.125em;
+    flex-shrink: 0;
+}

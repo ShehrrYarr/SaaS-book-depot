@@ -2,8 +2,7 @@
     <x-page-header title="Dashboard & charts" :breadcrumbs="['Playground' => route('dev.playground'), 'Dashboard & charts' => null]">
         <x-slot:actions>
             <button type="button" class="btn btn-sm btn-primary" wire:click="shuffle" wire:loading.attr="disabled" wire:target="shuffle">
-                <span wire:loading.remove wire:target="shuffle"><i class="ri-refresh-line me-1"></i></span>
-                <span wire:loading wire:target="shuffle" class="spinner-border spinner-border-sm me-1" role="status"></span>
+                <i class="ri-refresh-line me-1"></i>
                 Shuffle chart data
             </button>
         </x-slot:actions>

@@ -139,7 +139,6 @@
                 <div class="modal-footer">
                     <button type="button" class="btn btn-light" wire:click="closeForm">Cancel</button>
                     <button type="submit" class="btn btn-primary" wire:loading.attr="disabled" wire:target="save">
-                        <span wire:loading wire:target="save" class="spinner-border spinner-border-sm me-1" role="status"></span>
                         {{ $editingId ? 'Save changes' : 'Add staff member' }}
                     </button>
                 </div>

@@ -154,6 +154,28 @@ p {
     flex: none;
 }
 
+/* A pressed button that opens another page: a spinning ring and "Please
+   wait..." until it opens, as on the app's own buttons (see the script at
+   the end of landing.blade.php). */
+.btn.is-busy {
+    cursor: progress;
+    pointer-events: none;
+}
+
+.btn .busy-ring {
+    flex: none;
+    width: 1em;
+    height: 1em;
+    border: .15em solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: busy-ring .75s linear infinite;
+}
+
+@keyframes busy-ring {
+    to { transform: rotate(360deg); }
+}
+
 /* Header */
 
 .site-header {

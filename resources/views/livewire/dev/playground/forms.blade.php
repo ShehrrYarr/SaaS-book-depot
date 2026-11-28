@@ -48,7 +48,6 @@
 
                         <div class="hstack flex-wrap gap-2">
                             <button type="submit" class="btn btn-primary">
-                                <span wire:loading wire:target="save" class="spinner-border spinner-border-sm me-1" role="status"></span>
                                 Save
                             </button>
                             <button type="button" class="btn btn-outline-danger"

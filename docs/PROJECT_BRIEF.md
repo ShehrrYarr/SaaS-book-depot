@@ -218,6 +218,10 @@ Chosen while building Phase 6:
 97. **Scanning:** a barcode, SKU or ISBN in the search box (or typed with nothing selected, as a scanner does) goes straight in the cart; anything else narrows the grid. An item with sizes or colours opens a chooser with each variant's picture, price and stock.
 98. **Demo pictures** are drawn (SVG) for the demo shops' made-up items; the nightly demo rebuild clears visitors' uploads with the rest.
 
+**Loading spinners (agreed 2026-11-28)**
+
+99. **Every button and link that waits shows it was pressed:** Herozi's spinning ring stays on it until the answer or the next page arrives, and it can't be pressed again meanwhile. A button with a label turns soft-coloured with the ring and "Please wait…". An icon-only button (the pencil and bin in tables, page numbers, the till's back arrow) shows the ring in place of its icon and keeps its size. A link (side menu, menus, tabs, text links) spins its icon, or shows a small ring after its text; a link that looks like a button is treated as a button. Things that act at once (opening a menu or a pop-up, switching a tab within the page, + / − at the till) get none. The landing page's Sign in and Try-as buttons get the same ring and "Please wait…".
+
 ---
 
 ## 4. Technical approach
@@ -302,6 +306,9 @@ Chosen while building Phase 6:
   - Pictures go through `App\Services\Catalog\ProductImages` (uploads are redrawn as WebP; only code-drawn SVGs are stored as SVG) and are shown with `<x-product-picture>` (or the same `bd-standin` markup in pos.js). Deleting an item or variant deletes its picture files.
   - Till methods that only answer the browser's questions are `#[Renderless]`. In pos.js a binding reads either the cart or `calc`, never both: Alpine can run it before `recalc()` and not again, so anything it needs from the cart is copied into `calc` (`empty`, `payCount`…).
   - A `d-flex`/`d-block` class (Bootstrap's `!important`) on an element with `x-show` keeps it visible; put `x-show` on a wrapper instead.
+- **Spinner rules every later change follows:**
+  - Buttons and links get their spinner from `resources/assets/js/bookdepot/busy.js` with nothing added to the page, so don't add `wire:loading` spinners to buttons.
+  - A button whose server call the script can't link to the press (one made after an `await`) gets `x-busy="expression"`, like the till's Complete button. An area that shows its own loading gets `data-no-busy`, like the till's chips, grid and price switch.
 - **Packages:** `livewire/livewire` 4.4 and `spatie/laravel-permission` 6.25 (teams = shops); `picqer/php-barcode-generator` 3.3 (label barcodes as SVG) and `openspout/openspout` 4.28 (Excel/CSV import and the template; lighter than `maatwebsite/excel`). The audit trail (`audit_logs` table) and impersonation are small in-house pieces instead of `spatie/laravel-activitylog` and `lab404/laravel-impersonate`, since the needs are narrow.
 
 ---

@@ -79,7 +79,6 @@
                         </div>
                         <div class="text-end mt-4">
                             <button type="submit" class="btn btn-primary" wire:loading.attr="disabled" wire:target="saveDetails, logo">
-                                <span wire:loading wire:target="saveDetails" class="spinner-border spinner-border-sm me-1" role="status"></span>
                                 Save details
                             </button>
                         </div>

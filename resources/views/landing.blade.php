@@ -299,6 +299,33 @@
                 }
             }, { threshold: 0.2 }).observe(printer);
         })();
+
+        // A button that opens another page (Sign in, Try as…) shows it was pressed.
+        (() => {
+            const reset = (button) => {
+                button.innerHTML = button.dataset.label;
+                button.style.minWidth = '';
+                button.classList.remove('is-busy');
+            };
+            document.addEventListener('click', (event) => {
+                const button = event.target.closest('a.btn[href]');
+                if (!button || button.classList.contains('is-busy') || button.target === '_blank' || button.getAttribute('href').startsWith('#')
+                    || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+                    return;
+                }
+                button.dataset.label = button.innerHTML;
+                button.style.minWidth = button.getBoundingClientRect().width + 'px';
+                button.innerHTML = '<span class="busy-ring" aria-hidden="true"></span><span role="status">Please wait…</span>';
+                button.classList.add('is-busy');
+                setTimeout(() => button.isConnected && button.classList.contains('is-busy') && reset(button), 20000);
+            });
+            // Coming Back to this page from the browser's memory.
+            window.addEventListener('pageshow', (event) => {
+                if (event.persisted) {
+                    document.querySelectorAll('.btn.is-busy').forEach(reset);
+                }
+            });
+        })();
     </script>
 </body>
 

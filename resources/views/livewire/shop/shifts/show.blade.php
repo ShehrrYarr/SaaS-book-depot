@@ -89,7 +89,7 @@
                             </div>
                             <button type="submit" class="btn btn-primary" wire:loading.attr="disabled" wire:target="close"
                                     wire:confirm="Close {{ $shift->title() }}? The cashier will need to open a new shift to keep selling.">
-                                <span wire:loading wire:target="close" class="spinner-border spinner-border-sm me-1" role="status"></span>Close shift
+                                Close shift
                             </button>
                             <p class="text-muted fs-12 mb-0">The count is recorded with the shift; any difference doesn’t change the Cash in Hand balance. Record a real shortage as an expense if needed.</p>
                         </form>

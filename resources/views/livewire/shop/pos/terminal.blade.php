@@ -153,7 +153,6 @@
                                 <form wire:submit="openShift" novalidate class="text-start">
                                     <x-form.input name="openingFloat" label="Cash in the drawer now" prefix="Rs." inputmode="decimal" placeholder="0" autofocus />
                                     <button type="submit" class="btn btn-primary w-100 mt-4" wire:loading.attr="disabled" wire:target="openShift">
-                                        <span wire:loading wire:target="openShift" class="spinner-border spinner-border-sm me-1" role="status"></span>
                                         Open shift
                                     </button>
                                 </form>
@@ -187,7 +186,8 @@
                         <button type="button" class="btn btn-sm btn-warning" x-on:click="returnMode = false; focusSearch()">Done</button>
                     </div>
 
-                    <div class="pos-chips" role="toolbar" aria-label="Show">
+                    {{-- data-no-busy: the grid shows its own spinner while it loads --}}
+                    <div class="pos-chips" role="toolbar" aria-label="Show" data-no-busy>
                         <button type="button" class="pos-chip" :class="{ active: tab === 'all' }" :aria-pressed="tab === 'all'" x-on:click="setTab('all')">All</button>
                         <button type="button" class="pos-chip pos-chip-sets" :class="{ active: tab === 'sets' }" :aria-pressed="tab === 'sets'" x-on:click="setTab('sets')">
                             <i class="ri-git-repository-line"></i>Class sets
@@ -197,7 +197,7 @@
                                     x-on:click="setTab(category.id)" x-text="category.name"></button>
                         </template>
                     </div>
-                    <div class="pos-chips pos-subchips" x-show="subChips.length" x-cloak role="toolbar" aria-label="Narrow down">
+                    <div class="pos-chips pos-subchips" x-show="subChips.length" x-cloak role="toolbar" aria-label="Narrow down" data-no-busy>
                         <template x-for="child in subChips" :key="child.id">
                             <button type="button" class="pos-chip" :class="{ active: tab === child.id }" :aria-pressed="tab === child.id"
                                     x-on:click="setTab(child.id)" x-text="child.name"></button>
@@ -205,7 +205,7 @@
                     </div>
 
                     <div class="pos-grid-wrap" x-on:scroll.passive="onGridScroll($event)">
-                        <div class="pos-grid">
+                        <div class="pos-grid" data-no-busy>
                             {{-- Class sets: under their chip, and first under All when they're the customer's school's (or few) --}}
                             <template x-for="set in (tab === 'sets' ? sets : featuredSets)" :key="'set-' + set.id">
                                 <button type="button" class="pos-card pos-card-set" x-on:click="loadSet(set.id)" :disabled="setsBusy"
@@ -267,7 +267,7 @@
                     <div class="pos-sale-head">
                         <h2 class="h6 fw-bold mb-0">Current sale</h2>
                         <span class="badge bg-primary-subtle text-primary" x-text="calc.items + (calc.items === 1 ? ' item' : ' items')"></span>
-                        <div class="btn-group pos-levels ms-auto" role="group" aria-label="Price list for this sale">
+                        <div class="btn-group pos-levels ms-auto" role="group" aria-label="Price list for this sale" data-no-busy>
                             <template x-for="level in config.levels" :key="level.value">
                                 <button type="button" class="btn" :class="priceLevel === level.value ? 'btn-primary' : 'btn-light'" :aria-pressed="priceLevel === level.value"
                                         x-on:click="setLevel(level.value)" x-text="level.label" :title="level.label + ' prices'"></button>
@@ -507,8 +507,7 @@
                         </div>
                         <div class="pos-pay-foot">
                             <div class="alert alert-danger py-2 px-3 fs-13" x-show="error" x-cloak x-text="error"></div>
-                            <button type="button" class="btn btn-primary w-100 pos-complete" x-on:click="complete()" :disabled="busy || isEmpty">
-                                <span x-show="busy" class="spinner-border spinner-border-sm me-1"></span>
+                            <button type="button" class="btn btn-primary w-100 pos-complete" x-on:click="complete()" :disabled="busy || isEmpty" x-busy="busy">
                                 <span x-text="completeLabel"></span>
                                 <kbd class="ms-2 d-none d-lg-inline fs-11 fw-normal">Ctrl+Enter</kbd>
                             </button>
