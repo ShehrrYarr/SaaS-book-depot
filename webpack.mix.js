@@ -23,6 +23,11 @@ const cssPairs = [
 // Ensure the assets folder is created in the dist directory
 fs.ensureDirSync(folder.dist_assets);
 
+// The icon fonts are referenced from the CSS by address (/fonts/vendor/...).
+// When the app lives in a subfolder (ASSET_URL=/sbdms in .env, which Mix
+// reads), those addresses must start with it too.
+mix.setResourceRoot((process.env.ASSET_URL || '').replace(/\/+$/, '') + '/');
+
 // Compile SCSS and generate minified CSS files
 mix.sass(path.join(folder.src_assets, 'scss/app.scss'), 'assets/css/app.min.css')
    .sass(path.join(folder.src_assets, 'scss/bootstrap.scss'), 'assets/css/bootstrap.min.css')

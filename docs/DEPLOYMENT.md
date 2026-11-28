@@ -469,3 +469,58 @@ On the demo site, each button signs the visitor straight in to the made-up shop 
 7. **Point the real site at it.** In the real site's `.env`, set `BOOKDEPOT_DEMO_URL=https://demo.example.com`, then `php artisan optimize`. The landing page now shows the **Try as …** buttons.
 
 Update the demo copy the same way as the real one (section 11), in its own folder. To rebuild it by hand at any time: `php artisan bookdepot:demo-reset` (it asks first).
+
+## 17. In a subfolder of a shared Apache server
+
+Sections 1–16 give BookDepot a server of its own. It can instead live in a subfolder of a server that already runs other Laravel apps with Apache, for example `http://23.230.253.206/sbdms`, without touching them: it gets its own folder, database, Apache file and cron file.
+
+1. **Code and database:** clone into its own folder (e.g. `/var/www/SaaS-BookDeputManagmentSystem`) and create its own MySQL database and user (step 3).
+2. **`.env`** (step 5), plus the subfolder settings. Over plain `http://`, secure cookies must stay off:
+
+   ```dotenv
+   APP_URL=http://23.230.253.206/sbdms
+   ASSET_URL=/sbdms
+   SESSION_PATH=/sbdms
+   SESSION_COOKIE=sbdms_session
+   SESSION_SECURE_COOKIE=false
+   ```
+
+   `SESSION_PATH` and `SESSION_COOKIE` keep its sign-ins apart from the other apps on the same address. `ASSET_URL` is also read by the build, so the theme's icon fonts are fetched from `/sbdms/fonts/…`.
+3. **Build and install** as in step 6 (`npx mix --production` after `.env` is in place). Run `artisan` commands as the web server's user, so the log files they create stay writable: `runuser -u www-data -- php artisan migrate --force`.
+4. **Apache:** a file of its own, `/etc/apache2/conf-available/sbdms.conf`, then `sudo a2enconf sbdms && sudo apache2ctl configtest && sudo systemctl reload apache2`:
+
+   ```apache
+   Alias /sbdms /var/www/SaaS-BookDeputManagmentSystem/public
+
+   <Directory /var/www/SaaS-BookDeputManagmentSystem/public>
+       Options -Indexes -MultiViews +FollowSymLinks
+       AllowOverride None
+       Require all granted
+
+       RewriteEngine On
+       RewriteBase /sbdms/
+       RewriteCond %{HTTP:Authorization} .
+       RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+       RewriteRule ^$ index.php [L]
+       RewriteCond %{REQUEST_FILENAME} !-d
+       RewriteCond %{REQUEST_URI} (.+)/$
+       RewriteRule ^ %1 [L,R=301]
+       RewriteCond %{REQUEST_FILENAME} !-d
+       RewriteCond %{REQUEST_FILENAME} !-f
+       RewriteRule ^ index.php [L]
+   </Directory>
+
+   <Directory /var/www/SaaS-BookDeputManagmentSystem>
+       <FilesMatch "^\.">
+           Require all denied
+       </FilesMatch>
+   </Directory>
+   ```
+
+5. **Scheduler:** a cron file of its own, `/etc/cron.d/sbdms`:
+
+   ```cron
+   * * * * * www-data cd /var/www/SaaS-BookDeputManagmentSystem && php artisan schedule:run >> /dev/null 2>&1
+   ```
+
+Updates are the same as section 11, with the `artisan` lines run as `www-data`.
