@@ -4,6 +4,7 @@ namespace App\Livewire\Shop;
 
 use App\Services\Catalog\BarcodeSvg;
 use App\Support\Audit;
+use App\Support\Demo;
 use App\Support\DocumentNumbers;
 use App\Support\Printing\PrintableDocument;
 use App\Support\Printing\PrintSettings as Settings;
@@ -42,6 +43,10 @@ class PrintSettings extends Component
 
     public function save(): void
     {
+        if (Demo::refuses($this)) {
+            return;
+        }
+
         $this->authorize('settings.manage');
 
         $this->validate([

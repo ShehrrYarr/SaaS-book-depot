@@ -1,0 +1,751 @@
+/*
+ * BookDepot landing page (resources/views/landing.blade.php).
+ *
+ * The page is the depot's counter: textbook-paper background, ink-blue type,
+ * and one bold moment, a till receipt for a school's book set printing out.
+ * Everything else stays quiet. Type is Literata throughout (a typeface made
+ * for reading books); the receipt is monospaced like a thermal printer.
+ */
+
+:root {
+    --paper: #F4ECDA;     /* textbook paper: the page */
+    --sheet: #FFFDF7;     /* receipt paper */
+    --ink: #1C2E57;       /* fountain-pen ink: headings and buttons */
+    --ink-deep: #14213F;
+    --text: #2C3240;
+    --muted: #5B6170;
+    --kraft: #A8743A;     /* brown paper book covers: the step numbers */
+    --rule: #D8CAAE;
+    --whatsapp: #25D366;
+
+    --serif: "Literata", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, Menlo, "Courier New", monospace;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+}
+
+body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--text);
+    font-family: var(--serif);
+    font-size: 1.125rem;
+    line-height: 1.6;
+    font-optical-sizing: auto;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+}
+
+img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+}
+
+a {
+    color: var(--ink);
+    text-decoration-thickness: 1px;
+    text-underline-offset: .18em;
+}
+
+a:hover {
+    text-decoration-thickness: 2px;
+}
+
+:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 3px;
+    border-radius: 4px;
+}
+
+h1, h2, h3 {
+    color: var(--ink);
+    font-weight: 600;
+    text-wrap: balance;
+}
+
+p {
+    text-wrap: pretty;
+}
+
+.wrap {
+    width: min(1160px, 100% - 48px);
+    margin-inline: auto;
+}
+
+.skip {
+    position: absolute;
+    left: 16px;
+    top: -60px;
+    z-index: 60;
+    padding: 10px 16px;
+    background: var(--ink);
+    color: var(--sheet);
+    border-radius: 6px;
+}
+
+.skip:focus {
+    top: 16px;
+}
+
+/* Buttons */
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 13px 22px;
+    border: 2px solid var(--ink);
+    border-radius: 6px;
+    font: inherit;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color .15s, border-color .15s, color .15s;
+}
+
+.btn-small {
+    padding: 8px 16px;
+}
+
+.btn-ink {
+    background: var(--ink);
+    color: var(--sheet);
+}
+
+.btn-ink:hover {
+    background: var(--ink-deep);
+    border-color: var(--ink-deep);
+}
+
+.btn-line {
+    background: transparent;
+    color: var(--ink);
+}
+
+.btn-line:hover {
+    background: rgba(28, 46, 87, .07);
+}
+
+.btn-paper {
+    background: var(--paper);
+    border-color: var(--paper);
+    color: var(--ink);
+}
+
+.btn-paper:hover {
+    background: var(--sheet);
+    border-color: var(--sheet);
+}
+
+.btn .wa-icon {
+    flex: none;
+}
+
+/* Header */
+
+.site-header {
+    padding-block: 22px;
+}
+
+.site-header .wrap {
+    display: flex;
+    align-items: center;
+    gap: 32px;
+}
+
+.wordmark {
+    color: var(--ink);
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -.01em;
+    text-decoration: none;
+}
+
+.header-end {
+    display: flex;
+    align-items: center;
+    gap: 32px;
+    margin-left: auto;
+}
+
+.site-nav {
+    display: flex;
+    gap: 28px;
+    font-size: 1rem;
+}
+
+.site-nav a {
+    color: var(--text);
+    text-decoration: none;
+}
+
+.site-nav a:hover {
+    color: var(--ink);
+    text-decoration: underline;
+}
+
+/* Hero */
+
+.hero {
+    padding-block: 40px 96px;
+}
+
+.hero .wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+    gap: 72px;
+    align-items: start;
+}
+
+.hero h1 {
+    max-width: 12ch;
+    margin: 56px 0 28px;
+    font-size: clamp(2.625rem, 1.5rem + 4vw, 4.5rem);
+    line-height: 1.02;
+    letter-spacing: -.025em;
+}
+
+.lead {
+    max-width: 32em;
+    margin: 0 0 36px;
+    font-size: 1.3125rem;
+    line-height: 1.55;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.hero-note {
+    max-width: 30em;
+    margin: 28px 0 0;
+    color: var(--muted);
+    font-size: 1rem;
+}
+
+/* The receipt printer: a slot, and the receipt feeding out of it on load. */
+
+.printer {
+    width: min(430px, 100%);
+    margin-inline: auto;
+}
+
+.printer-slot {
+    position: relative;
+    z-index: 2;
+    height: 26px;
+    border-radius: 13px;
+    background: var(--text);
+    box-shadow: inset 0 -9px 0 -4px #000;
+}
+
+.receipt-feed {
+    overflow: hidden;
+    margin: -13px 16px 0;
+    padding: 0 18px 34px;
+}
+
+.receipt-shadow {
+    filter: drop-shadow(0 14px 16px rgba(44, 50, 64, .18));
+}
+
+/* With scripts on, the receipt waits inside the printer until it's in view
+   (the page's one moving moment). Without them it's simply shown. */
+.js .receipt-shadow {
+    transform: translateY(-100%);
+}
+
+.js .printer.is-printing .receipt-shadow {
+    animation: feed 2.8s steps(30, end) .2s both;
+}
+
+.receipt {
+    --tooth: 8px;
+    padding: 30px 22px calc(26px + var(--tooth));
+    background: var(--sheet);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: .8125rem;
+    line-height: 1.55;
+    /* a torn, saw-toothed bottom edge */
+    -webkit-mask:
+        linear-gradient(#000 0 0) top / 100% calc(100% - var(--tooth) + 1px) no-repeat,
+        conic-gradient(from 135deg at 50% 0, #000 90deg, #0000 0) bottom / calc(2 * var(--tooth)) var(--tooth) repeat-x;
+    mask:
+        linear-gradient(#000 0 0) top / 100% calc(100% - var(--tooth) + 1px) no-repeat,
+        conic-gradient(from 135deg at 50% 0, #000 90deg, #0000 0) bottom / calc(2 * var(--tooth)) var(--tooth) repeat-x;
+}
+
+@keyframes feed {
+    from { transform: translateY(-100%); }
+    to { transform: translateY(0); }
+}
+
+.r-head,
+.r-foot {
+    display: grid;
+    text-align: center;
+}
+
+.r-head strong {
+    font-size: .9375rem;
+    letter-spacing: .04em;
+}
+
+.r-rule {
+    margin: 12px 0;
+    border-top: 1px dashed #9AA0AC;
+}
+
+.r-meta,
+.r-sum {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.r-lines {
+    display: grid;
+    grid-template-columns: 1fr auto 4.5em;
+    column-gap: 12px;
+    row-gap: 2px;
+}
+
+.r-lines span:nth-child(3n),
+.r-lines span:nth-child(3n - 1) {
+    text-align: right;
+}
+
+.r-total {
+    margin-block: 4px;
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.r-foot {
+    color: var(--muted);
+}
+
+/* Sections */
+
+.section {
+    padding-block: 104px;
+    border-top: 1px solid var(--rule);
+}
+
+.section h2,
+.pricing h2 {
+    margin: 0 0 18px;
+    font-size: clamp(2rem, 1.4rem + 1.9vw, 2.75rem);
+    line-height: 1.12;
+    letter-spacing: -.018em;
+}
+
+.section-intro {
+    max-width: 36em;
+    margin: 0 0 52px;
+    font-size: 1.1875rem;
+}
+
+/* The till screenshot */
+
+.shot {
+    margin: 0;
+}
+
+.shot img {
+    width: 100%;
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    background: var(--sheet);
+    box-shadow: 0 40px 70px -40px rgba(28, 46, 87, .45);
+}
+
+/* A day at the depot: a real sequence, so it's numbered. */
+
+.day .wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+    gap: 72px;
+}
+
+.day-head {
+    position: sticky;
+    top: 40px;
+    align-self: start;
+}
+
+.day .section-intro {
+    margin-bottom: 0;
+}
+
+.steps {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+}
+
+.steps li {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 16px;
+    padding-block: 30px;
+    border-top: 1px solid var(--rule);
+    counter-increment: step;
+}
+
+.steps li:first-child {
+    padding-top: 6px;
+    border-top: 0;
+}
+
+.steps li::before {
+    content: counter(step);
+    color: var(--kraft);
+    font-size: 3.5rem;
+    font-weight: 500;
+    line-height: .9;
+    font-variant-numeric: oldstyle-nums;
+}
+
+.steps h3 {
+    margin: 4px 0 8px;
+    font-size: 1.3125rem;
+}
+
+.steps p {
+    max-width: 34em;
+    margin: 0;
+}
+
+/* Who uses it */
+
+.roles-list {
+    border-top: 2px solid var(--ink);
+}
+
+.role {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 6fr) minmax(0, 3.2fr);
+    gap: 40px;
+    align-items: start;
+    padding-block: 36px;
+    border-bottom: 1px solid var(--rule);
+}
+
+.role h3 {
+    margin: 0;
+    font-size: 1.625rem;
+    line-height: 1.2;
+}
+
+.role p {
+    margin: 0 0 10px;
+}
+
+.role .who {
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: 1rem;
+}
+
+.role .not {
+    margin: 0;
+    color: var(--muted);
+    font-size: 1rem;
+}
+
+.role-try {
+    display: grid;
+    justify-items: start;
+    gap: 10px;
+}
+
+.role-try span {
+    color: var(--muted);
+    font-size: .9375rem;
+    line-height: 1.45;
+}
+
+.roles-note {
+    max-width: 44em;
+    margin: 32px 0 0;
+    color: var(--muted);
+    font-size: 1rem;
+}
+
+/* Good to know */
+
+.facts {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 40px;
+    margin-top: 40px;
+}
+
+.facts h3 {
+    margin: 0 0 8px;
+    font-size: 1.1875rem;
+    line-height: 1.3;
+}
+
+.facts p {
+    margin: 0;
+    font-size: 1rem;
+}
+
+/* Pricing */
+
+.pricing {
+    padding-block: 88px;
+    background: var(--ink);
+    color: var(--paper);
+}
+
+.pricing .wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+    gap: 56px;
+    align-items: end;
+}
+
+.pricing h2 {
+    color: var(--sheet);
+}
+
+.pricing p {
+    max-width: 32em;
+    margin: 0;
+    font-size: 1.1875rem;
+}
+
+.pricing a:not(.btn) {
+    color: var(--sheet);
+}
+
+.pricing :focus-visible {
+    outline-color: var(--paper);
+}
+
+.pricing .call {
+    margin-top: 16px;
+    font-size: 1rem;
+}
+
+/* Footer */
+
+.site-footer {
+    /* room at the bottom for the WhatsApp button */
+    padding-block: 36px 112px;
+    color: var(--muted);
+    font-size: .9375rem;
+}
+
+.site-footer .wrap {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px 32px;
+}
+
+.site-footer p {
+    margin: 0;
+}
+
+.site-footer strong {
+    color: var(--ink);
+}
+
+/* The WhatsApp button: always in the corner, with a buzz every few seconds. */
+
+.wa-float {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 50;
+    display: grid;
+    place-items: center;
+    width: 62px;
+    height: 62px;
+    border-radius: 50%;
+    background: var(--whatsapp);
+    color: #fff;
+    box-shadow: 0 10px 24px -8px rgba(20, 33, 63, .55);
+    animation: buzz 4.5s ease-in-out 2.5s infinite;
+}
+
+.wa-float .wa-icon {
+    width: 32px;
+    height: 32px;
+}
+
+.wa-label {
+    position: absolute;
+    right: 76px;
+    padding: 8px 14px;
+    border-radius: 6px;
+    background: var(--sheet);
+    color: var(--ink);
+    font-size: .9375rem;
+    font-weight: 600;
+    white-space: nowrap;
+    box-shadow: 0 6px 18px -8px rgba(20, 33, 63, .45);
+    opacity: 0;
+    transform: translateX(6px);
+    transition: opacity .15s, transform .15s;
+    pointer-events: none;
+}
+
+.wa-float:hover,
+.wa-float:focus-visible {
+    animation: none;
+}
+
+.wa-float:hover .wa-label,
+.wa-float:focus-visible .wa-label {
+    opacity: 1;
+    transform: none;
+}
+
+.wa-float:focus-visible {
+    outline-offset: 4px;
+    border-radius: 50%;
+}
+
+@keyframes buzz {
+    0%, 16%, 100% { transform: rotate(0); }
+    2% { transform: rotate(-16deg) scale(1.06); }
+    4% { transform: rotate(14deg) scale(1.06); }
+    6% { transform: rotate(-12deg) scale(1.06); }
+    8% { transform: rotate(10deg) scale(1.04); }
+    10% { transform: rotate(-6deg) scale(1.02); }
+    12% { transform: rotate(4deg); }
+    14% { transform: rotate(-2deg); }
+}
+
+/* Smaller screens */
+
+@media (max-width: 960px) {
+    .hero .wrap,
+    .day .wrap,
+    .pricing .wrap {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .hero .wrap {
+        gap: 56px;
+    }
+
+    .hero h1 {
+        margin-top: 24px;
+    }
+
+    .day .wrap {
+        gap: 40px;
+    }
+
+    .day-head {
+        position: static;
+    }
+
+    .role {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+        gap: 16px 32px;
+    }
+
+    .role-try {
+        grid-column: 2;
+    }
+
+    .facts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 720px) {
+    .site-nav {
+        display: none;
+    }
+
+    .section {
+        padding-block: 72px;
+    }
+
+    .pricing {
+        padding-block: 64px;
+    }
+
+    .role {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .role-try {
+        grid-column: auto;
+    }
+
+    .steps li {
+        grid-template-columns: 48px minmax(0, 1fr);
+    }
+
+    .steps li::before {
+        font-size: 2.5rem;
+    }
+}
+
+@media (max-width: 520px) {
+    .wrap {
+        width: min(1160px, 100% - 32px);
+    }
+
+    .facts {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 28px;
+    }
+
+    .receipt-feed {
+        margin-inline: 8px;
+        padding-inline: 8px;
+    }
+
+    .receipt {
+        padding-inline: 16px;
+        font-size: .75rem;
+    }
+
+    .wa-float {
+        right: 16px;
+        bottom: 16px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    .js .receipt-shadow,
+    .js .printer.is-printing .receipt-shadow {
+        transform: none;
+        animation: none;
+    }
+
+    .wa-float {
+        animation: none;
+    }
+}

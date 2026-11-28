@@ -45,7 +45,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
             return $shop
                 ? route('shop.login', ['shop' => $shop instanceof Shop ? $shop->slug : $shop])
-                : route('home');
+                : route('find-shop');
         });
 
         // Only used by `guest:admin` on the Super Admin login page.

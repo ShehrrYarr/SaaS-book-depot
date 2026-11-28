@@ -5,6 +5,7 @@ namespace App\Livewire\Shop\Roles;
 use App\Models\Role;
 use App\Models\User;
 use App\Support\Audit;
+use App\Support\Demo;
 use App\Support\Permissions\DefaultRoles;
 use App\Support\Permissions\Delegation;
 use App\Support\Permissions\PermissionRegistry;
@@ -88,6 +89,10 @@ class Form extends Component
 
     public function save(): void
     {
+        if (Demo::refuses($this)) {
+            return;
+        }
+
         abort_if($this->isLocked(), 403);
 
         $shopId = CurrentShop::id();

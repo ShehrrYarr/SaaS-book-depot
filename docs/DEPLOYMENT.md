@@ -1,6 +1,6 @@
 # Deploying BookDepot to a VPS
 
-A step-by-step guide for one Ubuntu server running everything: Nginx, PHP-FPM, MySQL, the queue worker (Supervisor), the scheduler (cron), free SSL (Let's Encrypt) and nightly backups.
+A step-by-step guide for one Ubuntu server running everything: Nginx, PHP-FPM, MySQL, the queue worker (Supervisor), the scheduler (cron), free SSL (Let's Encrypt) and nightly backups. Section 16 adds the public demo site on the same server.
 
 Commands are for **Ubuntu 24.04 LTS**. Run them as a normal user with `sudo`, not as root. Replace these placeholders throughout:
 
@@ -154,6 +154,11 @@ BOOKDEPOT_SUPPORT_NAME="BookDepot support"
 BOOKDEPOT_SUPPORT_PHONE="+92 300 0000000"
 BOOKDEPOT_SUPPORT_EMAIL=support@example.com
 
+# The landing page: the WhatsApp number its buttons open (digits, country code first),
+# and the demo site its "Try as …" buttons go to (section 16; leave it out until it's set up)
+BOOKDEPOT_WHATSAPP=923120883979
+BOOKDEPOT_DEMO_URL=https://demo.example.com
+
 # Nightly backups (defaults shown)
 BACKUP_PATH=/var/www/bookdepot/storage/app/backups
 BACKUP_KEEP_DAYS=14
@@ -284,7 +289,7 @@ sudo supervisorctl status
 
 ## 9. Scheduler (cron)
 
-One cron entry runs everything in `routes/console.php`: the nightly database backup (02:30 Pakistan time) and a weekly clean-up of failed jobs.
+One cron entry runs everything in `routes/console.php`: the nightly database backup (02:30 Pakistan time) and a weekly clean-up of failed jobs. (On the demo site, section 16, it rebuilds the demo shops instead of backing up.)
 
 ```bash
 sudo crontab -u www-data -e
@@ -381,9 +386,9 @@ deploy ALL=NOPASSWD: /usr/bin/systemctl reload php8.3-fpm
 
 ## 12. After installing
 
-1. Open `https://app.example.com/admin/login` and sign in as the Super Admin you created.
+1. Open `https://app.example.com/admin/login` and sign in as the Super Admin you created. (`https://app.example.com/` itself is the public landing page.)
 2. **Shops → New shop**: name, shop code (it becomes the address, e.g. `/shop/al-noor`), plan, expiry and the shop owner's account. The owner's password is shown once; pass it on securely.
-3. The owner signs in at `https://app.example.com/shop/<code>/login` (or types the code on the home page), then fills in **Shop settings** and **Print & invoices**, adds staff, products, customers and suppliers.
+3. The owner signs in at `https://app.example.com/shop/<code>/login` (or types the code at `https://app.example.com/login`, the landing page's **Sign in** button), then fills in **Shop settings** and **Print & invoices**, adds staff, products, customers and suppliers.
 4. On each till computer, use Chrome. For receipts without a print dialog, start Chrome with `--kiosk-printing` and make the receipt printer the default printer.
 
 ## 13. Keeping an eye on it
@@ -415,3 +420,52 @@ deploy ALL=NOPASSWD: /usr/bin/systemctl reload php8.3-fpm
 | Pages load without styling | `npx mix --production` wasn't run, so `public/assets` is missing |
 | Wrong visitor IPs in the activity log, or http links behind Cloudflare | Set `TRUSTED_PROXIES` |
 | Times an hour or more off | Server timezone (step 1), `APP_TIMEZONE` and `DB_TIMEZONE` (default `+05:00`) must agree |
+| Landing page's "Try as …" buttons missing | `BOOKDEPOT_DEMO_URL` isn't set on the real site (then run `php artisan optimize`) |
+| `/try/cashier` on the demo site says "not found" | `BOOKDEPOT_DEMO=true` is missing from the demo's `.env`, or the demo shops haven't been built (`php artisan bookdepot:demo-reset`) |
+
+## 16. The demo site
+
+The landing page's **Try as Shop Admin / Cashier / Inventory Manager** buttons open a separate demo site, for example `https://demo.example.com`. It is a second copy of the same code with **its own database**, so visitors never come near a real shop's records. It can live on the same server.
+
+On the demo site, each button signs the visitor straight in to the made-up shop *Al-Noor Book Depot* (with about three months of sales) as Bilal Ahmed (Shop Admin), Sana Iqbal (Cashier) or Usman Tariq (Inventory Manager). Visitors can sell, add products, take payments and run reports. Changing passwords, PINs, staff, roles and shop or print settings is turned off, so no visitor can lock the others out. A banner on every page says it's the demo and gives the manager's approval PIN. Every night the whole database is wiped and the demo shops are built again.
+
+1. **Database.** Create a second database and user as in step 3, e.g. `bookdepot_demo`, with its own password. Never point the demo at the real database: it is wiped every night. (The nightly rebuild refuses to run if it finds any shop that isn't one of the demo shops, and does nothing unless `BOOKDEPOT_DEMO=true`.)
+2. **Code.** A second copy as in step 4, in `/var/www/bookdepot-demo`.
+3. **`.env`.** As in step 5, with these differences:
+
+   ```dotenv
+   APP_URL=https://demo.example.com
+   DB_DATABASE=bookdepot_demo
+   DB_USERNAME=bookdepot_demo
+   DB_PASSWORD=ANOTHER-STRONG-PASSWORD
+
+   # This copy is the demo: one-click sign-in, changes that lock people out turned off,
+   # and the nightly rebuild (Pakistan time)
+   BOOKDEPOT_DEMO=true
+   BOOKDEPOT_DEMO_RESET_TIME=03:00
+   ```
+
+   Leave `BOOKDEPOT_DEMO_URL` out here. **Never set `BOOKDEPOT_DEMO=true` on the real site.**
+4. **Install and build the demo shops** (instead of step 6's list):
+
+   ```bash
+   composer install --no-dev --optimize-autoloader
+   yarn install --frozen-lockfile
+   npx mix --production
+   php artisan key:generate
+   php artisan bookdepot:demo-reset --force
+   php artisan optimize
+   ```
+
+   Then set the folder permissions as in step 6. The demo has no Super Admin; it doesn't need one.
+5. **Nginx and SSL.** Create `/etc/nginx/sites-available/bookdepot-demo` with the server block shown in step 7 (not the live file, which Certbot has changed), with `server_name demo.example.com;` and `root /var/www/bookdepot-demo/public;`. Link it into `sites-enabled`, check with `sudo nginx -t`, reload Nginx, and run `sudo certbot --nginx -d demo.example.com --redirect`.
+6. **Scheduler.** Add a second line to the same crontab (step 9):
+
+   ```cron
+   * * * * * cd /var/www/bookdepot-demo && php artisan schedule:run >> /dev/null 2>&1
+   ```
+
+   It rebuilds the demo at 03:00 each night, which takes about a minute; visitors see the "back in a minute" page meanwhile. The demo makes no backups and needs no queue worker.
+7. **Point the real site at it.** In the real site's `.env`, set `BOOKDEPOT_DEMO_URL=https://demo.example.com`, then `php artisan optimize`. The landing page now shows the **Try as …** buttons.
+
+Update the demo copy the same way as the real one (section 11), in its own folder. To rebuild it by hand at any time: `php artisan bookdepot:demo-reset` (it asks first).

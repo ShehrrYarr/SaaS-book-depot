@@ -40,6 +40,8 @@
         </form>
 
         <x-slot:footer>
+            <a href="{{ route('home') }}" class="text-muted"><i class="ri-arrow-left-line me-1"></i>About {{ config('app.name') }}</a>
+            <span class="mx-2">·</span>
             <a href="{{ route('admin.login') }}" class="text-muted"><i class="ri-shield-star-line me-1"></i>Platform admin sign-in</a>
             @if (app()->environment('local'))
                 <span class="mx-2">·</span>

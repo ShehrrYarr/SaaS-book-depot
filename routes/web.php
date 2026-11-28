@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Admin\AdminLogoutController;
 use App\Http\Controllers\Admin\StartImpersonationController;
+use App\Http\Controllers\DemoSignInController;
+use App\Http\Controllers\LandingController;
 use App\Http\Controllers\Shop\ImportTemplateController;
 use App\Http\Controllers\Shop\LabelSheetController;
 use App\Http\Controllers\Shop\LeaveImpersonationController;
@@ -22,12 +24,17 @@ use Illuminate\Support\Facades\Route;
 | shop) is always a full page load: they use different layouts. Inside the
 | app, links use wire:navigate.
 |
-| Local-only routes (Herozi demo pages, SPA playground) live in
-| routes/dev.php and are loaded from bootstrap/app.php.
+| The local-only SPA playground lives in routes/dev.php and is loaded from
+| bootstrap/app.php.
 */
 
-Route::livewire('/', FindShop::class)->name('home');
+// The public landing page, and "Find your shop" for staff signing in.
+Route::get('/', LandingController::class)->name('home');
+Route::livewire('login', FindShop::class)->name('find-shop');
 Route::get('media/shops/{shop}/logo', ShopLogoController::class)->name('media.shop-logo');
+
+// Demo site only (BOOKDEPOT_DEMO): one-click sign-in as a demo shop's staff member.
+Route::get('try/{role}', DemoSignInController::class)->middleware('throttle:20,1')->name('demo.try');
 
 /*
 | Super Admin portal (guard: admin)

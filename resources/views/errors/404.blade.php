@@ -5,5 +5,5 @@
 @section('title', 'Page not found')
 @section('message', 'The link may be old or mistyped, or the item may have been removed.')
 @section('action')
-    <a href="{{ url('/') }}" class="btn btn-primary">Find your shop</a>
+    <a href="{{ route('find-shop') }}" class="btn btn-primary">Find your shop</a>
 @endsection

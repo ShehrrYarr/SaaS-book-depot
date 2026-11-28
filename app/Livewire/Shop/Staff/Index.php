@@ -6,6 +6,7 @@ use App\Livewire\Concerns\WithTable;
 use App\Models\Role;
 use App\Models\User;
 use App\Support\Audit;
+use App\Support\Demo;
 use App\Support\Permissions\DefaultRoles;
 use App\Support\Permissions\Delegation;
 use App\Support\Tenancy\CurrentShop;
@@ -71,6 +72,10 @@ class Index extends Component
 
     public function create(): void
     {
+        if (Demo::refuses($this)) {
+            return;
+        }
+
         $this->resetForm();
         // Cashier by default, or the first role this person may give.
         $grantable = $this->shopRoles()->filter(fn (Role $role) => Delegation::canGrant($this->actor(), $role));
@@ -81,6 +86,10 @@ class Index extends Component
 
     public function edit(int $userId): void
     {
+        if (Demo::refuses($this)) {
+            return;
+        }
+
         $user = $this->findUser($userId);
         $this->guardAbove($user);
 
@@ -102,6 +111,10 @@ class Index extends Component
 
     public function save(): void
     {
+        if (Demo::refuses($this)) {
+            return;
+        }
+
         $shop = CurrentShop::getOrFail();
         $user = $this->editingId ? $this->findUser($this->editingId) : null;
 
@@ -169,6 +182,10 @@ class Index extends Component
 
     public function toggleActive(int $userId): void
     {
+        if (Demo::refuses($this)) {
+            return;
+        }
+
         $user = $this->findUser($userId);
         $this->guardAbove($user);
         $activate = ! $user->is_active;
@@ -187,6 +204,10 @@ class Index extends Component
 
     public function startReset(int $userId): void
     {
+        if (Demo::refuses($this)) {
+            return;
+        }
+
         $user = $this->findUser($userId);
         $this->guardAbove($user);
         $this->resettingId = $user->id;
@@ -202,6 +223,10 @@ class Index extends Component
 
     public function resetPassword(): void
     {
+        if (Demo::refuses($this)) {
+            return;
+        }
+
         $user = $this->findUser((int) $this->resettingId);
         $this->guardAbove($user, 'newPassword');
         $this->validate(['newPassword' => ['required', 'string', Password::defaults()]], attributes: ['newPassword' => 'new password']);

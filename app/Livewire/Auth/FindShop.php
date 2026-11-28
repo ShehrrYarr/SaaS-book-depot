@@ -12,7 +12,7 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 
 /**
- * Home page: staff type their shop code to reach its login page. The last
+ * "Find your shop" (/login): staff type their shop code to reach its login page. The last
  * shop used on this device is offered as a shortcut. Shops are never listed.
  */
 #[Layout('layouts::guest')]

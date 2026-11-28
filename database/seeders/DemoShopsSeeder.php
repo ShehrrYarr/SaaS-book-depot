@@ -11,7 +11,8 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 
 /**
- * Fictional demo shops for development (local and testing only). Every demo
+ * Fictional demo shops for development machines (local and testing) and for
+ * the demo site (`php artisan bookdepot:demo-reset`; the list is App\Support\Demo::SHOPS). Every demo
  * account's password is "password". Listed in docs/LOCAL_SETUP.md.
  */
 class DemoShopsSeeder extends Seeder

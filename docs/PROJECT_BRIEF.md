@@ -3,7 +3,7 @@
 A multi-tenant SaaS for Pakistani book depots and school suppliers. It covers a per-shop POS, inventory, school orders, ledgers and reports. It's built on Laravel 12 and the Herozi template, and pages switch without full reloads (Livewire `wire:navigate`).
 
 - **Agreed:** 2026-11-26, from the original build specification plus a 7-round Q&A.
-- **Status:** Phase 6 (hardening & handover) finished 2026-11-28: all six phases are built. Next: your review, then the items in §6 (Still open) before going live. Setup is in the [README](../README.md); going live is in [DEPLOYMENT.md](DEPLOYMENT.md).
+- **Status:** Phase 6 (hardening & handover) finished 2026-11-28: all six planned phases are built. Phase 7 (the landing page and demo site, decisions 85–91) was added and finished the same day. Next: your review, then the items in §6 (Still open) before going live. Setup is in the [README](../README.md); going live is in [DEPLOYMENT.md](DEPLOYMENT.md).
 - **Precedence:** this file is the source of truth. Where it differs from the original spec, this file wins.
 
 ---
@@ -198,6 +198,16 @@ Chosen while building Phase 6:
 83. **Performance:** checked with one shop holding about 120,000 invoices and 250,000 stock movements over four years. Monthly reports and the dashboard answer in under 0.6 s, whole-year reports in 0.3–1.5 s. Three indexes were added for the stock movement report, the cash & bank summary and closing a shift, and the stock movement report was rewritten to read only the period's rows (same figures, about 3× faster).
 84. **Time:** MySQL's own clock runs in Pakistan time (`DB_TIMEZONE`, default `+05:00`) whatever the server's timezone, so database defaults agree with the app.
 
+**Landing page and demo site (Phase 7, agreed 2026-11-28)**
+
+85. **The home page is a landing page** for shop owners: what BookDepot does, a day at the depot, the three roles, a few facts, and pricing on request. English only. "Find your shop" moved to `/login`, behind the landing page's **Sign in** button; shop sign-in pages are unchanged.
+86. **Look:** warm and bookish (textbook-paper background, ink blue, kraft-brown accents), Literata for all text, and one moving moment: a till receipt for a school's Class 5 set printing out in the hero (when it comes into view; not at all for people who turn motion off). Designed with Anthropic's frontend-design skill guidance. The till picture is a real screenshot of the demo shop. The fonts load from Google Fonts.
+87. **Contact is WhatsApp:** every contact button opens a chat with 923120883979 (`BOOKDEPOT_WHATSAPP`) with a first message typed, and a WhatsApp button stays in the corner with a short buzz every few seconds. Pricing says "message us"; no prices are shown.
+88. **The demo is a separate site** (e.g. `demo.example.com`): a second copy of the code with its own database, so visitors never touch real shops' records. The real site's landing page links to it (`BOOKDEPOT_DEMO_URL`); without that setting the **Try as …** buttons are replaced by "Ask us for a demo on WhatsApp".
+89. **One-click sign-in per role:** on the demo site (`BOOKDEPOT_DEMO=true`), `/try/shop-admin`, `/try/cashier` and `/try/inventory-manager` sign the visitor straight in to Al-Noor Book Depot as that role's staff member, with no password. They're "not found" anywhere else. Each one is recorded in the shop's activity log.
+90. **What demo visitors can do:** use the shop as its staff would (sell, add products, take payments, run reports). Turned off, so no visitor locks out the rest: changing passwords, PINs or profiles, staff accounts, roles, and shop and print settings. A banner on every page says it's the demo, when it resets and, for staff who'll need it, the manager's PIN (1234).
+91. **Nightly rebuild:** at 03:00 (`BOOKDEPOT_DEMO_RESET_TIME`) the demo site wipes its database and builds the demo shops again (`bookdepot:demo-reset`, about a minute, behind the "back in a minute" page). It refuses unless demo mode is on and every shop in the database is a demo shop. The demo site makes no backups and has no Super Admin.
+
 ---
 
 ## 4. Technical approach
@@ -274,6 +284,10 @@ Chosen while building Phase 6:
   - Scheduled work goes in `routes/console.php`; the server runs `schedule:run` every minute.
   - New report queries are checked on a few years of data (EXPLAIN, timings). When MySQL ignores a covering index it should use, name it with `forceIndex()` and say why in a comment.
   - Production changes go through `php artisan bookdepot:sync-permissions` and `php artisan optimize` after `migrate` (the deployment guide's update script).
+- **Phase 7 rules every later change follows:**
+  - A new action that changes someone's sign-in or access, or the shop's own settings, starts with `if (Demo::refuses($this)) { return; }` (`App\Support\Demo`), so the public demo stays usable for everyone.
+  - The landing page (`resources/views/landing.blade.php`, `public/landing/`) is standalone: no Herozi, Livewire or build step. Its copy describes real features only; when a feature it mentions changes, the page changes with it.
+  - New demo shops go in both `DemoShopsSeeder` and `Demo::SHOPS`, or the nightly rebuild refuses to run.
 - **Packages:** `livewire/livewire` 4.4 and `spatie/laravel-permission` 6.25 (teams = shops); `picqer/php-barcode-generator` 3.3 (label barcodes as SVG) and `openspout/openspout` 4.28 (Excel/CSV import and the template; lighter than `maatwebsite/excel`). The audit trail (`audit_logs` table) and impersonation are small in-house pieces instead of `spatie/laravel-activitylog` and `lab404/laravel-impersonate`, since the needs are narrow.
 
 ---
@@ -290,6 +304,7 @@ Each phase ends with something you can click through and test, plus a git commit
 | 4 · POS & documents | POS: search and scan, variant and unit picker, class-set loader, cart, discounts, price overrides, tax, hold/resume, customer picker, split and credit payments. Also: shifts; 80mm receipt and A4 invoice; Print & Invoice Settings with live preview; WhatsApp share; returns, exchanges and voids; quotations; sales orders delivered in parts | Ring up a sale paid partly in cash and partly by card, print both layouts, and close the shift |
 | 5 · Dashboards & reports | Shop dashboard KPIs and charts; Super Admin charts; every report listed in §2 | Dashboard figures match the ledgers |
 | 6 · Hardening & handover | Audit review; indexes and performance; VPS deployment guide (Nginx, PHP-FPM, MySQL, Supervisor queue worker, scheduler cron, SSL, backups); setup instructions and test credentials | A fresh install from the README works |
+| 7 · Landing page & demo site | Public landing page with the roles and a WhatsApp button; "Find your shop" moved to `/login`; demo mode (one-click sign-in per role, lock-out changes turned off, banner, nightly rebuild); demo site guide | Open the landing page, press **Try as Cashier** and sell from the demo shop |
 
 ---
 
@@ -298,6 +313,7 @@ Each phase ends with something you can click through and test, plus a git commit
 - **Platform name and main domain**, used for page titles, login pages and a "Powered by …" line on receipts. The working name until then is "BookDepot".
 - **Platform logo.** A text logo is used until then.
 - **Seed data** uses fictional shops, schools and publishers unless you want specific names.
-- **Hosting:** which VPS provider and which domain BookDepot goes live on; then follow [DEPLOYMENT.md](DEPLOYMENT.md).
+- **Hosting:** which VPS provider and which domain BookDepot goes live on, and the demo site's address (e.g. `demo.` on the same domain); then follow [DEPLOYMENT.md](DEPLOYMENT.md), section 16 for the demo.
+- **Landing page fonts:** Literata loads from Google Fonts, so visitors' browsers contact Google. It can be served from the app instead (the font files are under the SIL Open Font License) if you'd rather.
 - **Code hosting:** the code is in a local git repository only. The server needs it from a private Git host (GitHub, GitLab or Bitbucket) or as an uploaded zip; the guide covers both.
 - **Email:** none is sent. Forgotten staff passwords are reset by a Shop Admin, and Shop Admins' by the Super Admin. Emailed password resets or reports would need a mail provider.

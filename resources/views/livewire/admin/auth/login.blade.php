@@ -40,7 +40,7 @@
         </form>
 
         <x-slot:footer>
-            <a href="{{ route('home') }}" class="text-muted"><i class="ri-arrow-left-line me-1"></i>Shop staff sign in here instead</a>
+            <a href="{{ route('find-shop') }}" class="text-muted"><i class="ri-arrow-left-line me-1"></i>Shop staff sign in here instead</a>
         </x-slot:footer>
     </x-auth-card>
 </div>

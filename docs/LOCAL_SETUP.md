@@ -38,7 +38,7 @@ Every demo password is `password`.
 | | | cashier@iqra.test | Cashier |
 | City School Supplies (suspended) | /shop/city-school/login | owner@city-school.test | Shop Admin (login is blocked until reactivated) |
 
-On the home page, type a shop code (`al-noor`, `iqra`, `city-school`) to reach that shop's sign-in page.
+The home page (`/`) is the public landing page. Its **Sign in** button goes to `/login`, where you type a shop code (`al-noor`, `iqra`, `city-school`) to reach that shop's sign-in page.
 
 ## Demo catalog (Al-Noor)
 
@@ -141,6 +141,12 @@ php artisan bookdepot:backup
 ```powershell
 php artisan bookdepot:create-admin
 ```
+
+**Landing page and demo mode:**
+
+- Open http://127.0.0.1:8000: the landing page. On a wide screen the receipt prints out as the page opens; on a phone it prints when you scroll to it. The WhatsApp buttons (and the one in the corner, which gives a little buzz every few seconds) open a chat with the BookDepot number. Without a demo site set up there are no **Try as …** buttons, only "Ask us for a demo on WhatsApp".
+- To see the demo site's side, add `BOOKDEPOT_DEMO=true` to `.env` (take it out again afterwards). The landing page then shows **Try as Shop Admin / Cashier / Inventory Manager**; each one signs you in to Al-Noor as that person with no password. Every page shows the demo banner with the manager PIN (1234). Changing your password or PIN, staff, roles, or shop and print settings says it's turned off in the demo.
+- Don't run `php artisan bookdepot:demo-reset` on your local database unless you want it wiped: with demo mode on, it rebuilds the demo shops from scratch and the local Super Admin account is lost (`php artisan db:seed --class=SuperAdminSeeder` brings it back).
 
 An existing local database picks up Phase 6 with `php artisan migrate` (three new indexes; no data changes). Off a live server, loading a relation inside a loop now stops with an error naming it, so N+1 queries are caught while building.
 

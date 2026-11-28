@@ -5,6 +5,7 @@ namespace App\Livewire\Shop;
 use App\Models\User;
 use App\Services\Sales\PinApprovals;
 use App\Support\Audit;
+use App\Support\Demo;
 use App\Support\Impersonation;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
@@ -45,6 +46,10 @@ class Account extends Component
 
     public function saveProfile(): void
     {
+        if (Demo::refuses($this)) {
+            return;
+        }
+
         $this->validate([
             'name' => ['required', 'string', 'max:120'],
             'phone' => ['nullable', 'string', 'max:30'],
@@ -56,6 +61,10 @@ class Account extends Component
 
     public function changePassword(): void
     {
+        if (Demo::refuses($this)) {
+            return;
+        }
+
         if (Impersonation::active()) {
             $this->dispatch('toast', message: 'Passwords can’t be changed during a support session.', type: 'error');
 
@@ -84,6 +93,10 @@ class Account extends Component
 
     public function savePin(PinApprovals $pins): void
     {
+        if (Demo::refuses($this)) {
+            return;
+        }
+
         if (Impersonation::active()) {
             $this->dispatch('toast', message: 'PINs can’t be changed during a support session.', type: 'error');
 
@@ -110,6 +123,10 @@ class Account extends Component
 
     public function removePin(): void
     {
+        if (Demo::refuses($this)) {
+            return;
+        }
+
         $user = $this->user();
         $user->forceFill(['pin' => null])->save();
         Audit::record('account.pin_removed', "{$user->name} removed their approval PIN", $user);

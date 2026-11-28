@@ -80,7 +80,7 @@
         @endif
 
         <x-slot:footer>
-            Not {{ $shop->name }}? <a href="{{ route('home') }}">Find your shop</a>
+            Not {{ $shop->name }}? <a href="{{ route('find-shop') }}">Find your shop</a>
         </x-slot:footer>
     </x-auth-card>
 </div>

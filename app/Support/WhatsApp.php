@@ -33,6 +33,13 @@ final class WhatsApp
         return 'https://wa.me/'.($number ?? '').'?text='.rawurlencode($message);
     }
 
+    /** A chat with BookDepot itself (the landing page and the demo), a first message already typed. */
+    public static function contact(string $message = ''): string
+    {
+        return self::link(config('bookdepot.contact.whatsapp'),
+            $message ?: 'Assalam-o-Alaikum, I’d like to know more about '.config('app.name').' for my shop.');
+    }
+
     public static function saleMessage(Sale $sale): string
     {
         $sale->loadMissing(['customer', 'shop']);

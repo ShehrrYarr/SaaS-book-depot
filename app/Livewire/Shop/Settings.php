@@ -4,6 +4,7 @@ namespace App\Livewire\Shop;
 
 use App\Services\Shops\ShopLogo;
 use App\Support\Audit;
+use App\Support\Demo;
 use App\Support\Tenancy\CurrentShop;
 use App\Support\Validation\ShopRules;
 use Illuminate\Contracts\View\View;
@@ -67,6 +68,10 @@ class Settings extends Component
 
     public function save(): void
     {
+        if (Demo::refuses($this)) {
+            return;
+        }
+
         $shop = CurrentShop::getOrFail();
 
         $this->validate(
@@ -107,6 +112,10 @@ class Settings extends Component
 
     public function removeLogo(): void
     {
+        if (Demo::refuses($this)) {
+            return;
+        }
+
         $shop = CurrentShop::getOrFail();
         ShopLogo::remove($shop);
         Audit::record('shop.updated', 'Removed the shop logo', $shop, ['fields' => ['logo']]);

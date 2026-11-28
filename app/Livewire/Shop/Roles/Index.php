@@ -4,6 +4,7 @@ namespace App\Livewire\Shop\Roles;
 
 use App\Models\Role;
 use App\Support\Audit;
+use App\Support\Demo;
 use App\Support\Permissions\Delegation;
 use App\Support\Permissions\PermissionRegistry;
 use App\Support\Tenancy\CurrentShop;
@@ -20,6 +21,10 @@ class Index extends Component
 {
     public function delete(int $roleId): void
     {
+        if (Demo::refuses($this)) {
+            return;
+        }
+
         $role = Role::query()->where('shop_id', CurrentShop::id())->withCount('users')->findOrFail($roleId);
 
         if ($role->is_system) {

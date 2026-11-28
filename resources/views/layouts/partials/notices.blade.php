@@ -25,6 +25,29 @@
         </div>
     @endif
 
+    @if (\App\Support\Demo::enabled() && ! $support)
+        @php($demoUser = auth('web')->user())
+        @php($demoRole = $demoUser?->getRoleNames()->first())
+        <div class="alert alert-primary d-flex flex-wrap align-items-center gap-3" role="status">
+            <i class="ri-book-open-line fs-4"></i>
+            <div class="flex-grow-1">
+                <strong>This is the {{ config('app.name') }} demo.</strong>
+                You’re {{ $demoUser?->name }}, {{ $demoRole }} at {{ $currentShop->name }}.
+                Try anything you like: whatever you change is cleared every night at {{ \App\Support\Demo::resetTime() }}.
+                @if ($demoRole !== \App\Support\Permissions\DefaultRoles::SHOP_ADMIN)
+                    When the till asks for a manager’s PIN, use <strong>{{ \Database\Seeders\DemoSalesSeeder::OWNER_PIN }}</strong>.
+                @endif
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{{ route('home') }}#roles" class="btn btn-sm btn-outline-primary">Try another role</a>
+                <a href="{{ \App\Support\WhatsApp::contact('Assalam-o-Alaikum, I tried the '.config('app.name').' demo and I’d like to know more for my shop.') }}"
+                   target="_blank" rel="noopener" class="btn btn-sm btn-success">
+                    <i class="ri-whatsapp-line me-1"></i>Ask us on WhatsApp
+                </a>
+            </div>
+        </div>
+    @endif
+
     @if ($currentShop->isExpiringSoon())
         @php($days = $currentShop->daysUntilExpiry())
         <div class="alert alert-info d-flex align-items-center gap-3" role="status">
