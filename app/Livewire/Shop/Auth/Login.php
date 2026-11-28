@@ -4,6 +4,7 @@ namespace App\Livewire\Shop\Auth;
 
 use App\Models\Shop;
 use App\Models\User;
+use App\Support\Audit;
 use App\Support\Impersonation;
 use App\Support\Tenancy\CurrentShop;
 use Illuminate\Contracts\View\View;
@@ -58,18 +59,27 @@ class Login extends Component
         ]);
 
         $key = 'shop-login:'.$this->shop->id.'|'.Str::lower($this->email).'|'.request()->ip();
+        // Guessing many accounts from one address is limited too.
+        $addressKey = 'login-address:'.request()->ip();
 
-        if (RateLimiter::tooManyAttempts($key, config('bookdepot.login.max_attempts'))) {
-            throw ValidationException::withMessages([
-                'email' => 'Too many attempts. Try again in '.RateLimiter::availableIn($key).' seconds.',
-            ]);
+        foreach ([$key => config('bookdepot.login.max_attempts'), $addressKey => config('bookdepot.login.max_attempts_per_address')] as $limitKey => $max) {
+            if (RateLimiter::tooManyAttempts($limitKey, $max)) {
+                throw ValidationException::withMessages([
+                    'email' => 'Too many attempts. Try again in '.RateLimiter::availableIn($limitKey).' seconds.',
+                ]);
+            }
         }
 
         $user = User::query()->ofShop($this->shop)->where('email', $this->email)->first();
 
         if (! $user || ! Hash::check($this->password, $user->password)) {
             RateLimiter::hit($key, config('bookdepot.login.decay_seconds'));
+            RateLimiter::hit($addressKey, config('bookdepot.login.decay_seconds'));
             $this->reset('password');
+
+            if ($user && RateLimiter::attempts($key) === (int) config('bookdepot.login.max_attempts')) {
+                Audit::record('auth.locked_out', "Sign-in paused after {$user->name}’s password was wrong ".config('bookdepot.login.max_attempts').' times', $user);
+            }
 
             throw ValidationException::withMessages(['email' => 'These details don’t match an account at '.$this->shop->name.'.']);
         }
@@ -88,6 +98,7 @@ class Login extends Component
         Auth::guard('web')->login($user, $this->remember);
         session()->regenerate();
         $user->forceFill(['last_login_at' => now()])->save();
+        Audit::record('auth.signed_in', "{$user->name} signed in", $user);
 
         Cookie::queue(self::LAST_SHOP_COOKIE, $this->shop->slug, 60 * 24 * 180);
 

@@ -138,7 +138,10 @@
 
             {{-- Activity --}}
             <div class="card mb-0">
-                <div class="card-header"><h5 class="card-title mb-0">Recent activity</h5></div>
+                <div class="card-header hstack">
+                    <h5 class="card-title mb-0 flex-grow-1">Support &amp; platform activity</h5>
+                    <a href="{{ route('admin.activity', ['shop' => $shop->id]) }}" wire:navigate class="fs-13">See all</a>
+                </div>
                 <div class="card-body p-0">
                     <ul class="list-group list-group-flush">
                         @forelse ($activity as $entry)

@@ -15,4 +15,11 @@
             <span class="side-menu__label">Shops</span>
         </a>
     </li>
+
+    <li class="slide">
+        <a href="{{ route('admin.activity') }}" class="side-menu__item" role="menuitem" wire:navigate>
+            <span class="side_menu_icon"><i class="ri-history-line"></i></span>
+            <span class="side-menu__label">Activity</span>
+        </a>
+    </li>
 </ul>

@@ -240,7 +240,7 @@
         @endcan
     @endcanany
 
-    @canany(['users.manage', 'roles.manage', 'settings.manage'])
+    @canany(['users.manage', 'roles.manage', 'settings.manage', 'audit.view'])
         <li class="menu-title" role="presentation">Administration</li>
 
         @can('users.manage')
@@ -273,6 +273,15 @@
                 <a href="{{ route('shop.settings.printing') }}" class="side-menu__item" role="menuitem" wire:navigate>
                     <span class="side_menu_icon"><i class="ri-printer-line"></i></span>
                     <span class="side-menu__label">Print &amp; invoices</span>
+                </a>
+            </li>
+        @endcan
+
+        @can('audit.view')
+            <li class="slide">
+                <a href="{{ route('shop.activity') }}" class="side-menu__item" role="menuitem" wire:navigate>
+                    <span class="side_menu_icon"><i class="ri-history-line"></i></span>
+                    <span class="side-menu__label">Activity log</span>
                 </a>
             </li>
         @endcan

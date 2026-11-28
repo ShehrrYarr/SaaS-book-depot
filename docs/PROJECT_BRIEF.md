@@ -3,7 +3,7 @@
 A multi-tenant SaaS for Pakistani book depots and school suppliers. It covers a per-shop POS, inventory, school orders, ledgers and reports. It's built on Laravel 12 and the Herozi template, and pages switch without full reloads (Livewire `wire:navigate`).
 
 - **Agreed:** 2026-11-26, from the original build specification plus a 7-round Q&A.
-- **Status:** Phase 5 (dashboards & reports) finished 2026-11-27. Next step is Phase 6 (hardening & handover).
+- **Status:** Phase 6 (hardening & handover) finished 2026-11-28: all six phases are built. Next: your review, then the items in §6 (Still open) before going live. Setup is in the [README](../README.md); going live is in [DEPLOYMENT.md](DEPLOYMENT.md).
 - **Precedence:** this file is the source of truth. Where it differs from the original spec, this file wins.
 
 ---
@@ -184,6 +184,20 @@ Chosen while building Phase 5:
 72. **Super Admin** sees how much each shop uses the system (invoices today and this month, shops selling, last sale, catalog and customer counts), never shops' rupee figures.
 73. **Demo data:** a fresh `migrate:fresh --seed` sets Al-Noor up as of about three months ago and adds its trading since (`DemoHistorySeeder`), then today's Phase 4 demo.
 
+Chosen while building Phase 6:
+
+74. **Handing out access:** staff who manage staff or roles but aren't Shop Admins can only give roles, tick permissions and set discount limits within their own access, and can't edit, deactivate or reset the password of anyone whose role goes beyond it (a Shop Admin, say). Only Shop Admins can make Shop Admins. Before this, a "Manage staff" permission was enough to make yourself a Shop Admin.
+75. **Activity log:** Shop Admins (*View the activity log*) see everything recorded in their shop, filtered by kind, person and dates: voids, discounts, price changes, PIN approvals, returns, stock adjustments, payments, purchases, staff and role changes, sign-ins and support sessions. The Super Admin's **Activity** page shows only platform events and what Super Admins did (support sessions included), not shops' own staff activity, in line with decision 72. Entries can't be edited or deleted.
+76. **Sign-ins:** each staff sign-in is recorded, and so is a sign-in paused after 5 wrong passwords in a minute. Wrong passwords are also limited to 20 a minute from one address across all accounts, so many accounts can't be guessed from one place. Super Admin sign-ins are recorded in the portal's Activity.
+77. **Herozi demo pages removed:** the template's demo pages (188 view files) and their route are gone. The SPA playground stays on local machines only.
+78. **Error pages** in the app's style for "can't open this page" (403), "not found" (404), "page expired" (419), "too many tries" (429), "something went wrong" (500) and "back in a few minutes" (503, while an update is deployed).
+79. **Going live:** no demo data in production. The first Super Admin is made with `php artisan bookdepot:create-admin` (it asks for the password, so it isn't left in the shell's history); the same command sets a new password for a Super Admin who forgot theirs. `migrate:fresh` and other commands that wipe the database refuse to run in production.
+80. **Backups:** a gzipped `mysqldump` of the whole database every night at 02:30 Pakistan time, into `storage/app/backups`, keeping 14 days. Copying them off the server (rclone or similar) is set up on the server, as the deployment guide describes; restoring is a single command.
+81. **Queue worker:** set up on the server (Supervisor) but nothing uses it yet: sales, imports and exports finish during the request.
+82. **Browser security headers** on every page: no framing by other sites, no MIME sniffing, a strict referrer policy (signed invoice links don't leak) and HSTS over HTTPS. A proxy in front of the server (Cloudflare, a load balancer) is trusted only when listed in `TRUSTED_PROXIES`.
+83. **Performance:** checked with one shop holding about 120,000 invoices and 250,000 stock movements over four years. Monthly reports and the dashboard answer in under 0.6 s, whole-year reports in 0.3–1.5 s. Three indexes were added for the stock movement report, the cash & bank summary and closing a shift, and the stock movement report was rewritten to read only the period's rows (same figures, about 3× faster).
+84. **Time:** MySQL's own clock runs in Pakistan time (`DB_TIMEZONE`, default `+05:00`) whatever the server's timezone, so database defaults agree with the app.
+
 ---
 
 ## 4. Technical approach
@@ -253,6 +267,13 @@ Chosen while building Phase 5:
   - Views can use `Decimal::…` directly (aliased in `config/app.php`).
   - Platform figures use `CurrentShop::bypass()` and count shops' documents, never sum their money.
   - Seeders that build history move the clock with `Carbon::setTestNow()` for each event, and work out "today" once before they start.
+- **Phase 6 rules every later change follows:**
+  - Off a live server, loading a relation inside a loop is an error (`Model::preventLazyLoading`), so eager-load (`with`, `load`) whatever a list shows. In production it's allowed, just slower.
+  - A new sensitive action calls `Audit::record()` with an event named `area.action`. If the area is new, add its prefix to a kind in `App\Support\ActivityKinds`, so the activity log can filter it.
+  - Anything that gives or changes someone's access checks `App\Support\Permissions\Delegation` (`canGrant`, `canManage`, `withinOwn`).
+  - Scheduled work goes in `routes/console.php`; the server runs `schedule:run` every minute.
+  - New report queries are checked on a few years of data (EXPLAIN, timings). When MySQL ignores a covering index it should use, name it with `forceIndex()` and say why in a comment.
+  - Production changes go through `php artisan bookdepot:sync-permissions` and `php artisan optimize` after `migrate` (the deployment guide's update script).
 - **Packages:** `livewire/livewire` 4.4 and `spatie/laravel-permission` 6.25 (teams = shops); `picqer/php-barcode-generator` 3.3 (label barcodes as SVG) and `openspout/openspout` 4.28 (Excel/CSV import and the template; lighter than `maatwebsite/excel`). The audit trail (`audit_logs` table) and impersonation are small in-house pieces instead of `spatie/laravel-activitylog` and `lab404/laravel-impersonate`, since the needs are narrow.
 
 ---
@@ -277,3 +298,6 @@ Each phase ends with something you can click through and test, plus a git commit
 - **Platform name and main domain**, used for page titles, login pages and a "Powered by …" line on receipts. The working name until then is "BookDepot".
 - **Platform logo.** A text logo is used until then.
 - **Seed data** uses fictional shops, schools and publishers unless you want specific names.
+- **Hosting:** which VPS provider and which domain BookDepot goes live on; then follow [DEPLOYMENT.md](DEPLOYMENT.md).
+- **Code hosting:** the code is in a local git repository only. The server needs it from a private Git host (GitHub, GitLab or Bitbucket) or as an uploaded zip; the guide covers both.
+- **Email:** none is sent. Forgotten staff passwords are reset by a Shop Admin, and Shop Admins' by the Super Admin. Emailed password resets or reports would need a mail provider.

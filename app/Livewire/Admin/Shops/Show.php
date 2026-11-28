@@ -246,7 +246,7 @@ class Show extends Component
 
         return view('livewire.admin.shops.show', [
             'staff' => $staff,
-            'activity' => AuditLog::query()->where('shop_id', $this->shop->id)->latest('id')->limit(12)->get(),
+            'activity' => AuditLog::query()->forPlatform()->where('shop_id', $this->shop->id)->latest('id')->limit(12)->get(),
             'usage' => app(PlatformActivity::class)->forShop($this->shop),
             'newCredentials' => session('new_admin_credentials'),
             'plans' => config('bookdepot.plans'),

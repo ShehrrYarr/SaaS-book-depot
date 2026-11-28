@@ -20,7 +20,10 @@ use App\Models\StockAdjustment;
 use App\Models\Supplier;
 use App\Models\Transfer;
 use App\Support\Tenancy\CurrentShop;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Http\Middleware\TrustProxies;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Livewire\Livewire;
@@ -44,6 +47,21 @@ class AppServiceProvider extends ServiceProvider
         ]);
 
         Password::defaults(fn () => Password::min(8));
+
+        // Off a live server, loading a relation inside a loop (one query per
+        // row) is an error, so it's caught while building. In production it's
+        // allowed, so a missed case is slower rather than broken.
+        Model::preventLazyLoading(! $this->app->isProduction());
+
+        // `migrate:fresh`, `db:wipe` and the like refuse to run in production.
+        DB::prohibitDestructiveCommands($this->app->isProduction());
+
+        // Behind a load balancer or Cloudflare, TRUSTED_PROXIES lists its
+        // addresses so HTTPS and visitors' IPs (login limits, the activity log)
+        // are seen correctly. Not needed when Nginx runs on the same server.
+        if ($proxies = config('bookdepot.trusted_proxies')) {
+            TrustProxies::at($proxies === '*' ? '*' : array_map('trim', explode(',', $proxies)));
+        }
 
         // Short, stable names for what ledger rows refer to. Not enforced, so
         // other morph columns (roles) keep their class names.

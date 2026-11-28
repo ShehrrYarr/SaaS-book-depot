@@ -94,25 +94,44 @@ final class StockReports
         $start = $period->startsAt()->toDateTimeString();
         $end = $period->endsAt()->toDateTimeString();
 
-        $sums = StockMovement::query()
-            ->where('created_at', '<=', $end)
+        // Stock before the period: one sum per item over all earlier history,
+        // read from the report index alone (MySQL doesn't pick it unprompted).
+        $before = StockMovement::query()
+            ->forceIndex('stock_movements_report_index')
+            ->where('created_at', '<', $start)
             ->groupBy('variant_id')
             ->select('variant_id')
-            ->selectRaw('SUM(CASE WHEN created_at < ? THEN quantity ELSE 0 END) AS opening', [$start])
-            ->selectRaw('SUM(quantity) AS closing')
-            ->selectRaw('SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS moves', [$start]);
+            ->selectRaw('SUM(quantity) AS opening');
 
+        // The period's own movements, by kind. A short period reads just its
+        // rows; over a couple of months, scanning the report index is quicker.
+        $during = StockMovement::query()
+            ->when($period->days() > Period::MAX_DAILY_DAYS, fn ($q) => $q->forceIndex('stock_movements_report_index'))
+            ->whereBetween('created_at', [$start, $end])
+            ->groupBy('variant_id')
+            ->select('variant_id')
+            ->selectRaw('SUM(quantity) AS net')
+            ->selectRaw('COUNT(*) AS moves');
         foreach (self::MOVEMENT_COLUMNS as $column => $type) {
-            $sums->selectRaw("SUM(CASE WHEN created_at >= ? AND type = ? THEN quantity ELSE 0 END) AS {$column}", [$start, $type->value]);
+            $during->selectRaw("SUM(CASE WHEN type = ? THEN quantity ELSE 0 END) AS {$column}", [$type->value]);
         }
 
         $query = $this->variants($search, $categoryId)
-            ->joinSub($sums->toBase(), 'm', 'm.variant_id', '=', 'product_variants.id')
-            ->select('product_variants.*', 'm.opening', 'm.closing', 'm.moves', ...array_map(fn ($c) => "m.{$c}", array_keys(self::MOVEMENT_COLUMNS)));
-
-        if (! $all) {
-            $query->where(fn ($q) => $q->where('m.moves', '>', 0)->orWhere('m.closing', '<>', 0));
+            ->leftJoinSub($before->toBase(), 'o', 'o.variant_id', '=', 'product_variants.id')
+            ->leftJoinSub($during->toBase(), 'm', 'm.variant_id', '=', 'product_variants.id')
+            ->select('product_variants.*')
+            ->selectRaw('COALESCE(o.opening, 0) AS opening')
+            ->selectRaw('COALESCE(o.opening, 0) + COALESCE(m.net, 0) AS closing')
+            ->selectRaw('COALESCE(m.moves, 0) AS moves');
+        foreach (array_keys(self::MOVEMENT_COLUMNS) as $column) {
+            $query->selectRaw("COALESCE(m.{$column}, 0) AS {$column}");
         }
+
+        // Items that never moved by the period's end aren't listed at all;
+        // without $all, nor are those with no stock and no movement in it.
+        $all
+            ? $query->where(fn ($q) => $q->whereNotNull('o.variant_id')->orWhereNotNull('m.variant_id'))
+            : $query->where(fn ($q) => $q->where('m.moves', '>', 0)->orWhereRaw('COALESCE(o.opening, 0) + COALESCE(m.net, 0) <> 0'));
 
         return $query;
     }

@@ -43,6 +43,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::livewire('shops/create', Admin\Shops\Create::class)->name('shops.create');
         Route::livewire('shops/{shop}', Admin\Shops\Show::class)->name('shops.show');
         Route::post('shops/{shop}/impersonate', StartImpersonationController::class)->name('shops.impersonate');
+        Route::livewire('activity', Admin\Activity::class)->name('activity');
     });
 });
 
@@ -176,6 +177,7 @@ Route::prefix('shop/{shop}')->name('shop.')->middleware('shop')->group(function 
         Route::livewire('reports/cash-and-bank', Shop\Reports\CashBank::class)->middleware('can:accounts.view')->name('reports.cash');
 
         Route::livewire('staff', Shop\Staff\Index::class)->middleware('can:users.manage')->name('staff.index');
+        Route::livewire('activity', Shop\Activity::class)->middleware('can:audit.view')->name('activity');
 
         Route::middleware('can:roles.manage')->group(function () {
             Route::livewire('roles', Shop\Roles\Index::class)->name('roles.index');

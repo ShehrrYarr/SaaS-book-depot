@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\Dev\HeroziDemoController;
 use App\Livewire\Dev\Playground;
 use Illuminate\Support\Facades\Route;
 
@@ -11,16 +10,14 @@ use Illuminate\Support\Facades\Route;
 | Loaded from bootstrap/app.php only when APP_ENV=local, so none of these
 | exist in production.
 |
-|  /_dev/herozi/{page}   The original Herozi demo pages, for visual reference.
 |  /_dev/playground/...  Pages that exercise the SPA shell (wire:navigate,
 |                        charts, dropdowns, date pickers, modals).
+|
+| The original Herozi demo pages were removed in Phase 6; the template's
+| own package has them if a reference is needed.
 */
 
 Route::prefix('_dev')->name('dev.')->group(function () {
-    Route::get('herozi/{page?}', HeroziDemoController::class)
-        ->where('page', '[A-Za-z0-9\-]+')
-        ->name('herozi');
-
     Route::livewire('playground', Playground\Dashboard::class)->name('playground');
     Route::livewire('playground/forms', Playground\Forms::class)->name('playground.forms');
     Route::livewire('playground/table', Playground\Table::class)->name('playground.table');

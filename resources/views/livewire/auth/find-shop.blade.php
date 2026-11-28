@@ -44,8 +44,6 @@
             @if (app()->environment('local'))
                 <span class="mx-2">·</span>
                 <a href="{{ route('dev.playground') }}" class="text-muted">SPA playground</a>
-                <span class="mx-2">·</span>
-                <a href="{{ route('dev.herozi') }}" class="text-muted">Herozi demo pages</a>
             @endif
         </x-slot:footer>
     </x-auth-card>

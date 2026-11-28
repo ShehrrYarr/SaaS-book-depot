@@ -7,6 +7,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Support\Audit;
 use App\Support\Permissions\DefaultRoles;
+use App\Support\Permissions\Delegation;
 use App\Support\Tenancy\CurrentShop;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
@@ -19,7 +20,11 @@ use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
-/** Staff accounts of the current shop (permission: users.manage). */
+/**
+ * Staff accounts of the current shop (permission: users.manage). Anyone who
+ * isn't a Shop Admin can only manage staff, and give roles, within their own
+ * access (see Delegation).
+ */
 #[Layout('layouts::app', ['area' => 'shop'])]
 #[Title('Staff')]
 class Index extends Component
@@ -67,7 +72,9 @@ class Index extends Component
     public function create(): void
     {
         $this->resetForm();
-        $this->roleId = $this->shopRoles()->firstWhere('name', DefaultRoles::CASHIER)?->id;
+        // Cashier by default, or the first role this person may give.
+        $grantable = $this->shopRoles()->filter(fn (Role $role) => Delegation::canGrant($this->actor(), $role));
+        $this->roleId = ($grantable->firstWhere('name', DefaultRoles::CASHIER) ?? $grantable->first())?->id;
         $this->password = Str::password(10, symbols: false);
         $this->showForm = true;
     }
@@ -75,6 +82,7 @@ class Index extends Component
     public function edit(int $userId): void
     {
         $user = $this->findUser($userId);
+        $this->guardAbove($user);
 
         $this->resetForm();
         $this->editingId = $user->id;
@@ -107,6 +115,13 @@ class Index extends Component
         ], attributes: ['roleId' => 'role']);
 
         $role = Role::query()->where('shop_id', $shop->id)->findOrFail($this->roleId);
+
+        if ($user) {
+            $this->guardAbove($user, 'roleId');
+        }
+        if (! Delegation::canGrant($this->actor(), $role)) {
+            $this->failWith('roleId', 'You can only give a role whose permissions you have yourself. Ask a Shop Admin.');
+        }
 
         if ($user) {
             $this->guardOwnAccount($user, $role, $this->isActive);
@@ -155,6 +170,7 @@ class Index extends Component
     public function toggleActive(int $userId): void
     {
         $user = $this->findUser($userId);
+        $this->guardAbove($user);
         $activate = ! $user->is_active;
 
         $this->guardOwnAccount($user, $user->roles->first(), $activate, field: null);
@@ -172,6 +188,7 @@ class Index extends Component
     public function startReset(int $userId): void
     {
         $user = $this->findUser($userId);
+        $this->guardAbove($user);
         $this->resettingId = $user->id;
         $this->newPassword = Str::password(10, symbols: false);
         $this->resetErrorBag();
@@ -186,6 +203,7 @@ class Index extends Component
     public function resetPassword(): void
     {
         $user = $this->findUser((int) $this->resettingId);
+        $this->guardAbove($user, 'newPassword');
         $this->validate(['newPassword' => ['required', 'string', Password::defaults()]], attributes: ['newPassword' => 'new password']);
 
         // A new remember token signs them out of "keep me signed in" devices.
@@ -205,6 +223,19 @@ class Index extends Component
     private function findUser(int $id): User
     {
         return User::query()->ofShop(CurrentShop::getOrFail())->with('roles')->findOrFail($id);
+    }
+
+    private function actor(): User
+    {
+        return Auth::guard('web')->user();
+    }
+
+    /** Accounts above the actor's own access (a Shop Admin's, say) are left to a Shop Admin. */
+    private function guardAbove(User $user, ?string $field = null): void
+    {
+        if (! Delegation::canManage($this->actor(), $user)) {
+            $this->failWith($field, "Only a Shop Admin can change {$user->name}’s account.");
+        }
     }
 
     private function shopRoles()
@@ -276,10 +307,15 @@ class Index extends Component
             ->when($this->roleFilter !== '' && $roles->contains('id', (int) $this->roleFilter),
                 fn ($query) => $query->whereHas('roles', fn ($r) => $r->where('roles.id', (int) $this->roleFilter)));
 
+        $actor = $this->actor();
+
         return view('livewire.shop.staff.index', [
             'users' => $this->applySorting($users)->paginate(15),
             'roles' => $roles,
-            'me' => Auth::guard('web')->id(),
+            // Roles the actor may give: the form offers only these.
+            'grantable' => $roles->filter(fn (Role $role) => Delegation::canGrant($actor, $role))->values(),
+            'canManage' => fn (User $user) => Delegation::canManage($actor, $user),
+            'me' => $actor->id,
         ]);
     }
 }

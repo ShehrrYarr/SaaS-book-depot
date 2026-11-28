@@ -68,6 +68,9 @@
                                 </td>
                                 <td class="text-muted fs-12">{{ $user->last_login_at?->diffForHumans() ?? 'Never' }}</td>
                                 <td class="text-end text-nowrap">
+                                    @unless ($canManage($user))
+                                        <span class="text-muted fs-12" x-tooltip="'Only a Shop Admin can change this account'"><i class="ri-lock-line me-1"></i>Shop Admin only</span>
+                                    @else
                                     <button type="button" class="btn btn-sm btn-light" wire:click="edit({{ $user->id }})" x-tooltip="'Edit'">
                                         <i class="ri-pencil-line"></i>
                                     </button>
@@ -86,6 +89,7 @@
                                             </button>
                                         @endif
                                     @endif
+                                    @endunless
                                 </td>
                             </tr>
                         @empty
@@ -111,7 +115,7 @@
                         <label class="form-label" for="f-roleId">Role<span class="text-danger ms-1">*</span></label>
                         <select id="f-roleId" wire:model="roleId" @class(['form-select', 'is-invalid' => $errors->has('roleId')])>
                             <option value="">Choose a role</option>
-                            @foreach ($roles as $role)
+                            @foreach ($grantable as $role)
                                 <option value="{{ $role->id }}">{{ $role->name }}</option>
                             @endforeach
                         </select>

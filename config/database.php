@@ -57,6 +57,8 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => env('DB_ENGINE', 'InnoDB'), // never rely on the server default (WAMP defaults to MyISAM: no transactions)
+            // Pakistan time for MySQL's own clock (column defaults), whatever the server's timezone. Match APP_TIMEZONE.
+            'timezone' => env('DB_TIMEZONE', '+05:00'),
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
@@ -77,6 +79,7 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => env('DB_ENGINE', 'InnoDB'),
+            'timezone' => env('DB_TIMEZONE', '+05:00'),
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],

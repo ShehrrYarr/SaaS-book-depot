@@ -3,16 +3,24 @@
 namespace App\Livewire\Shop\Roles;
 
 use App\Models\Role;
+use App\Models\User;
 use App\Support\Audit;
 use App\Support\Permissions\DefaultRoles;
+use App\Support\Permissions\Delegation;
 use App\Support\Permissions\PermissionRegistry;
 use App\Support\Tenancy\CurrentShop;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
-/** Create or edit a role and its permission matrix (permission: roles.manage). */
+/**
+ * Create or edit a role and its permission matrix (permission: roles.manage).
+ * Anyone who isn't a Shop Admin can only tick permissions they have
+ * themselves, and can't change roles above their own access.
+ */
 #[Layout('layouts::app', ['area' => 'shop'])]
 class Form extends Component
 {
@@ -53,10 +61,24 @@ class Form extends Component
         return (bool) $this->role?->isProtected();
     }
 
+    /** Read-only: the Shop Admin role, or a role with access the editor doesn't have. */
+    public function isLocked(): bool
+    {
+        return $this->isProtected() || ($this->role && ! Delegation::canGrant($this->actor(), $this->role));
+    }
+
+    private function actor(): User
+    {
+        return Auth::guard('web')->user();
+    }
+
     /** Tick every permission in a group, or clear them all if they're all ticked. */
     public function toggleGroup(string $group): void
     {
         $groupPermissions = array_keys(PermissionRegistry::groups()[$group]['permissions'] ?? []);
+        if (! Delegation::isShopAdmin($this->actor())) {
+            $groupPermissions = array_values(array_intersect($groupPermissions, Delegation::held($this->actor())));
+        }
         $allSelected = array_diff($groupPermissions, $this->permissions) === [];
 
         $this->permissions = $allSelected
@@ -66,7 +88,7 @@ class Form extends Component
 
     public function save(): void
     {
-        abort_if($this->isProtected(), 403);
+        abort_if($this->isLocked(), 403);
 
         $shopId = CurrentShop::id();
 
@@ -85,6 +107,15 @@ class Form extends Component
         ], [
             'maxDiscount' => 'maximum discount',
         ]);
+
+        $actor = $this->actor();
+        if (! Delegation::isShopAdmin($actor) && array_diff($this->permissions, Delegation::held($actor)) !== []) {
+            throw ValidationException::withMessages(['permissions' => 'You can only give permissions you have yourself. Ask a Shop Admin for the others.']);
+        }
+        if (! Delegation::withinOwn($actor, $this->permissions, $this->maxDiscount === '' ? null : $this->maxDiscount)) {
+            $own = $actor->primaryRole()?->max_discount_percent;
+            throw ValidationException::withMessages(['maxDiscount' => 'You can’t set a limit above your own ('.rtrim(rtrim((string) $own, '0'), '.').'%).']);
+        }
 
         $attributes = [
             'name' => trim($this->name),
@@ -124,12 +155,16 @@ class Form extends Component
     {
         $title = match (true) {
             $this->role === null => 'New role',
-            $this->isProtected() => $this->role->name,
+            $this->isLocked() => $this->role->name,
             default => 'Edit '.$this->role->name,
         };
 
+        $actor = $this->actor();
+
         return view('livewire.shop.roles.form', [
             'groups' => PermissionRegistry::groups(),
+            // Permissions this editor may tick (null: all of them).
+            'held' => Delegation::isShopAdmin($actor) ? null : Delegation::held($actor),
             'pageTitle' => $title,
         ])->title($title);
     }

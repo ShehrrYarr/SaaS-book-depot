@@ -38,13 +38,4 @@
             </li>
         </ul>
     </li>
-
-    <li class="menu-title" role="presentation">Reference</li>
-
-    <li class="slide">
-        <a href="{{ route('dev.herozi') }}" class="side-menu__item" role="menuitem" target="_blank" rel="noopener">
-            <span class="side_menu_icon"><i class="ri-palette-line"></i></span>
-            <span class="side-menu__label">Herozi demo pages <i class="ri-external-link-line fs-12"></i></span>
-        </a>
-    </li>
 </ul>

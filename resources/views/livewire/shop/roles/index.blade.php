@@ -30,14 +30,14 @@
                     </div>
                     <div class="card-footer hstack gap-2">
                         <a href="{{ route('shop.roles.edit', ['role' => $role->id]) }}" wire:navigate class="btn btn-sm btn-light flex-grow-1">
-                            {{ $role->is_system ? 'View' : 'Edit' }}
+                            {{ $canChange($role) ? 'Edit' : 'View' }}
                         </a>
-                        @unless ($role->is_system)
+                        @if ($canChange($role))
                             <button type="button" class="btn btn-sm btn-light text-danger" x-tooltip="'Delete role'"
                                     x-on:click="BookDepot.confirm({ title: @js("Delete the {$role->name} role?"), text: 'Only roles with no staff can be deleted.', confirmText: 'Delete role' }).then(ok => ok && $wire.delete({{ $role->id }}))">
                                 <i class="ri-delete-bin-line"></i>
                             </button>
-                        @endunless
+                        @endif
                     </div>
                 </div>
             </div>

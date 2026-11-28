@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureShopMember;
+use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetCurrentShop;
 use App\Models\Shop;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
@@ -16,7 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
         then: function () {
-            // Herozi demo pages and the SPA playground exist only on local machines.
+            // The SPA playground exists only on local machines.
             if (app()->environment('local')) {
                 Route::middleware('web')->group(base_path('routes/dev.php'));
             }
@@ -27,6 +28,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'shop' => SetCurrentShop::class,
             'shop.member' => EnsureShopMember::class,
         ]);
+
+        $middleware->web(append: [SecurityHeaders::class]);
 
         // The shop must be known before authentication runs, so tenant
         // scopes and permission teams are in place when the user loads.

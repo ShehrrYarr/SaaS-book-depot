@@ -188,7 +188,7 @@ class ProductsTest extends TestCase
             ->assertHasNoErrors()
             ->assertRedirect();
 
-        $product = Product::query()->where('name', 'School shirt (white)')->firstOrFail();
+        $product = Product::query()->with('variants.baseUnit')->where('name', 'School shirt (white)')->firstOrFail();
         $this->assertSame(['24', '26', '28'], $product->variants->pluck('option1')->all());
         $this->assertSame(['650.00', '650.00', '650.00'], $product->variants->map(fn ($v) => $v->baseUnit->retail_price)->all());
         $this->assertSame('10', Decimal::trim($product->variants[2]->onHand()));

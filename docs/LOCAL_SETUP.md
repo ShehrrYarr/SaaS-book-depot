@@ -1,6 +1,6 @@
 # Local setup and demo accounts
 
-For development machines only. The demo shops and accounts below are created by `DemoShopsSeeder`, which runs only when `APP_ENV` is `local` or `testing`.
+For development machines only. The demo shops and accounts below are created by `DemoShopsSeeder`, which runs only when `APP_ENV` is `local` or `testing`. First-time setup (databases, `.env`, key) is in the [README](../README.md); putting it on a server is in [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Run it
 
@@ -125,6 +125,25 @@ Al-Noor's selling today (`DemoSalesSeeder`):
 - Sign in as the inventory manager (`stock@al-noor.test`): the sales and stock reports open, but there's no cost, profit, aging or valuation. The cashier has no reports and sees only their own sales on the dashboard.
 - **Super Admin → Dashboard**: invoices per month across shops, the busiest shops and each shop's usage (counts only).
 
+**Hardening (Phase 6)**, signed in as the Al-Noor owner:
+
+- **Activity log** (Administration): every void, discount, price change, PIN approval, return, adjustment, payment, staff and role change and sign-in, newest first. Filter by kind ("Sales & till", "Staff, roles & sign-ins"…), by person or by dates, and open a row's details (amounts, what changed, the computer's address).
+- **Roles → New role** "Supervisor" with *Manage staff accounts* and *Manage roles and permissions* plus a few till permissions; give it to a new staff member and sign in as them. They can't make anyone a Shop Admin, give a role with more access than their own, or touch the owner's account (it shows "Shop Admin only"); on the roles page, permissions they don't have are greyed out.
+- Type a wrong password five times on a shop's sign-in page: the sign-in pauses for a minute, and the activity log records it.
+- Open a page that doesn't exist (e.g. `/shop/al-noor/nothing`), or the Staff page as the cashier: the error pages match the app.
+- **Super Admin → Activity**: Super Admin sign-ins, shop changes and support sessions; a shop's own staff activity stays with the shop.
+
+Commands to try locally (the backup needs WAMP's `mysqldump`, which isn't on the PATH: set `BACKUP_MYSQLDUMP=C:/wamp64/bin/mysql/mysql9.1.0/bin/mysqldump.exe` in `.env`):
+
+```powershell
+php artisan bookdepot:backup
+```
+```powershell
+php artisan bookdepot:create-admin
+```
+
+An existing local database picks up Phase 6 with `php artisan migrate` (three new indexes; no data changes). Off a live server, loading a relation inside a loop now stops with an error naming it, so N+1 queries are caught while building.
+
 Phase 5 has no new tables. An existing local database already shows every report, but its history starts the day it was seeded; `php artisan migrate:fresh --seed` rebuilds the demo with three months of history (it wipes the local data).
 
 An existing local database picks up Phase 4 with `php artisan migrate` (the demo sales come with `migrate:fresh --seed`). Receipts print from Chrome; for printing without a dialog, start Chrome on the till computer with `--kiosk-printing` and make the receipt printer its default.
@@ -143,4 +162,4 @@ php artisan bookdepot:sync-permissions
 ```
 The second one adds any new permissions and re-runs shop provisioning (missing units, classes, the current session, Cash in Hand, the Walk-in Customer and expense categories included). Run it after pulling changes that add permissions or provisioning steps.
 
-Local-only developer pages: `/_dev/playground` (SPA checks) and `/_dev/herozi` (original template pages).
+Local-only developer page: `/_dev/playground` (SPA checks). The original Herozi demo pages were removed in Phase 6.
